@@ -1,0 +1,126 @@
+import SwiftUI
+
+import SwiftUI
+
+struct DetailHeaderView: View {
+    let title: String
+    let backdropPath: String?
+    let posterPath: String?
+    let voteAverage: Double
+    let releaseDate: String?
+    let runtimeOrSeasons: String
+    let genres: [Genre]?
+    
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            // Backdrop
+            AsyncImage(url: TMDBConfig.imageURL(path: backdropPath, size: .original)) { phase in
+                if let image = phase.image {
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: UIScreen.main.bounds.width, height: 400)
+                        .clipped()
+                } else {
+                    Rectangle()
+                        .fill(Color(uiColor: .systemGray6))
+                        .frame(width: UIScreen.main.bounds.width, height: 400)
+                }
+            }
+            .frame(width: UIScreen.main.bounds.width, height: 400)
+            
+            // Gradient Overlay
+            LinearGradient(
+                colors: [
+                    .clear,
+                    .black.opacity(0.4),
+                    Color(uiColor: .systemBackground)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(width: UIScreen.main.bounds.width, height: 400)
+            
+            // Content
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .bottom, spacing: 16) {
+                    // Poster
+                    AsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { phase in
+                        if let image = phase.image {
+                            image
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        } else {
+                            Rectangle().fill(.gray)
+                        }
+                    }
+                    .frame(width: 100, height: 150)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .shadow(radius: 10)
+                    
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(title)
+                            .font(.title2.weight(.bold))
+                            .lineLimit(4)
+                            .minimumScaleFactor(0.65)
+                            .multilineTextAlignment(.leading)
+                            .foregroundStyle(.primary)
+                        
+                        HStack {
+                            CircularRatingView(rating: voteAverage)
+                                .frame(width: 40, height: 40)
+                            
+                            VStack(alignment: .leading) {
+                                Text(DateUtils.formatDate(releaseDate))
+                                    .font(.caption)
+                                Text(runtimeOrSeasons)
+                                    .font(.caption)
+                            }
+                            .foregroundStyle(.secondary)
+                        }
+                        
+                        if let genres = genres {
+                            Text(genres.map { $0.name }.joined(separator: ", "))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 20)
+            .frame(width: UIScreen.main.bounds.width, alignment: .leading)
+        }
+        .frame(height: 400)
+    }
+}
+
+struct CircularRatingView: View {
+    let rating: Double
+    
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(lineWidth: 3)
+                .opacity(0.3)
+                .foregroundColor(.secondary)
+            
+            Circle()
+                .trim(from: 0.0, to: CGFloat(min(rating / 10.0, 1.0)))
+                .stroke(style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .foregroundColor(color)
+                .rotationEffect(Angle(degrees: 270.0))
+            
+            Text(String(format: "%.0f%%", rating * 10))
+                .font(.caption2.weight(.bold))
+        }
+    }
+    
+    var color: Color {
+        if rating >= 7.0 { return .green }
+        if rating >= 4.0 { return .yellow }
+        return .red
+    }
+}

@@ -1,11 +1,5 @@
-//
-//  reCast2App.swift
-//  reCast2
-//
-//  Created by Neil DeLillo on 1/2/26.
-//
-
 import SwiftUI
+import reCast2Feature
 
 @main
 struct reCast2App: App {
