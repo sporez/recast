@@ -7,12 +7,27 @@
 	objects = {
 
 /* Begin PBXFileReference section */
+		28071B642F0DF8BE0080C52A /* reCast2.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = reCast2.xcodeproj; sourceTree = "<group>"; };
 		2857DCB92F08A05100465C6F /* reCast2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = reCast2.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2857DD312F09F67B00465C6F /* reCast2.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = reCast2.xcodeproj; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		28071B962F0DF9350080C52A /* Exceptions for "reCast2" folder in "reCast2" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 2857DCB82F08A05100465C6F /* reCast2 */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		2857DCBB2F08A05100465C6F /* reCast2 */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				28071B962F0DF9350080C52A /* Exceptions for "reCast2" folder in "reCast2" target */,
+			);
 			path = reCast2;
 			sourceTree = "<group>";
 		};
@@ -29,6 +44,13 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		28071B682F0DF8BE0080C52A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		2857DCB02F08A05100465C6F = {
 			isa = PBXGroup;
 			children = (
@@ -41,6 +63,13 @@
 			isa = PBXGroup;
 			children = (
 				2857DCB92F08A05100465C6F /* reCast2.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		2857DD342F09F67B00465C6F /* Products */ = {
+			isa = PBXGroup;
+			children = (
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -97,6 +126,16 @@
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 2857DCBA2F08A05100465C6F /* Products */;
 			projectDirPath = "";
+			projectReferences = (
+				{
+					ProductGroup = 2857DD342F09F67B00465C6F /* Products */;
+					ProjectRef = 2857DD312F09F67B00465C6F /* reCast2.xcodeproj */;
+				},
+				{
+					ProductGroup = 28071B682F0DF8BE0080C52A /* Products */;
+					ProjectRef = 28071B642F0DF8BE0080C52A /* reCast2.xcodeproj */;
+				},
+			);
 			projectRoot = "";
 			targets = (
 				2857DCB82F08A05100465C6F /* reCast2 */,
@@ -256,6 +295,7 @@
 				DEVELOPMENT_TEAM = BJNL8CJWW6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = reCast2/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -288,6 +328,7 @@
 				DEVELOPMENT_TEAM = BJNL8CJWW6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = reCast2/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

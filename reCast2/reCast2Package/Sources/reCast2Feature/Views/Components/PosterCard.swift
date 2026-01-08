@@ -10,10 +10,13 @@ struct PosterCard: View {
     let id: Int
     let fixedWidth: CGFloat? // Optional fixed width for horizontal lists
     let showRating: Bool
-    
-    @ObservedObject private var favoritesManager = FavoritesManager.shared
-    
-    init(title: String, subtitle: String? = nil, posterPath: String?, voteAverage: Double, releaseDate: String? = nil, type: MediaType, id: Int, fixedWidth: CGFloat? = nil, showRating: Bool = true) {
+    let showMediaType: Bool
+    let isCompact: Bool
+
+    @State private var showAddToList = false
+    @State private var showLoginSheet = false
+
+    init(title: String, subtitle: String? = nil, posterPath: String?, voteAverage: Double, releaseDate: String? = nil, type: MediaType, id: Int, fixedWidth: CGFloat? = nil, showRating: Bool = true, showMediaType: Bool = false, isCompact: Bool = false) {
         self.title = title
         self.subtitle = subtitle
         self.posterPath = posterPath
@@ -23,11 +26,13 @@ struct PosterCard: View {
         self.id = id
         self.fixedWidth = fixedWidth
         self.showRating = showRating
+        self.showMediaType = showMediaType
+        self.isCompact = isCompact
     }
     
     var body: some View {
         NavigationLink(value: MediaDestination(id: id, type: type)) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: isCompact ? 4 : 8) {
                 // Poster Image
                 AsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { phase in
                     switch phase {
@@ -60,13 +65,35 @@ struct PosterCard: View {
                 
                 // Title & Rating
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.footnote.weight(.medium))
-                        .lineLimit(subtitle != nil || showRating ? 2 : 3)
-                        .multilineTextAlignment(.leading)
-                        .foregroundStyle(.primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .top, spacing: 4) {
+                        Text(title)
+                            .font(.footnote.weight(.medium))
+                            .lineLimit(subtitle != nil || showRating ? 2 : 3)
+                            .multilineTextAlignment(.leading)
+                            .foregroundStyle(.primary)
+                        
+                        if showMediaType {
+                            Spacer(minLength: 0)
+                            Text(type == .movie ? "MOVIE" : "TV")
+                                .font(.system(size: 7, weight: .bold))
+                                .padding(.horizontal, 4)
+                                .padding(.vertical, 2)
+                                .background(Color.secondary.opacity(0.2))
+                                .foregroundStyle(.secondary)
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                                .padding(.top, 1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     
+                    if let subtitle = subtitle {
+                        Text(subtitle)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
                     if showRating {
                         HStack(spacing: 4) {
                             Image(systemName: "star.fill")
@@ -77,33 +104,32 @@ struct PosterCard: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    
-                    if let subtitle = subtitle {
-                        Text(subtitle)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
                 }
-                .frame(height: 60, alignment: .top) // Fixed height for potential 4 lines (Title x2, Rating, Subtitle)
+                .frame(height: isCompact ? 50 : 60, alignment: .top) // Fixed height for text area
             }
             .frame(width: fixedWidth)
         }
         .buttonStyle(PlainButtonStyle())
         .contextMenu {
-            let isFav = favoritesManager.isFavorite(id: id, type: type)
-            
             Button {
-                let item = FavoriteItem(id: id, type: type, title: title, posterPath: posterPath, voteAverage: voteAverage, releaseDate: releaseDate)
-                favoritesManager.toggle(item)
+                if AuthManager.shared.isAuthenticated {
+                    showAddToList = true
+                } else {
+                    showLoginSheet = true
+                }
             } label: {
-                Label(isFav ? "Remove from Favorites" : "Add to Favorites", systemImage: isFav ? "heart.slash" : "heart")
+                Label("Add to List", systemImage: "text.badge.plus")
             }
             
             ShareLink(item: URL(string: "https://www.themoviedb.org/\(type.rawValue)/\(id)")!) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
+        }
+        .sheet(isPresented: $showAddToList) {
+            AddToListSheet(mediaId: id, mediaType: type, title: title)
+        }
+        .sheet(isPresented: $showLoginSheet) {
+            AccountView()
         }
     }
 }
@@ -135,6 +161,7 @@ enum MediaDestination: Hashable {
         case .movie: self = .movie(id)
         case .tv: self = .tv(id)
         case .person: self = .person(id)
+        case .mixed: self = .movie(id)  // Mixed items should use their actual type, not this initializer
         }
     }
 }

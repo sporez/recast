@@ -36,13 +36,14 @@ struct SearchView: View {
                                             .padding(.horizontal)
                                         
                                         ScrollView(.horizontal, showsIndicators: false) {
-                                            LazyHStack(spacing: 16) {
+                                            HStack(spacing: 16) {
                                                 ForEach(collection.items) { item in
                                                     switch item {
                                                     case .movie(let movie):
                                                         BackdropCard(
                                                             title: movie.title,
                                                             backdropPath: movie.backdropPath,
+                                                            posterPath: movie.posterPath,
                                                             voteAverage: movie.voteAverage,
                                                             releaseDate: movie.releaseDate,
                                                             id: movie.id,
@@ -52,6 +53,7 @@ struct SearchView: View {
                                                         BackdropCard(
                                                             title: show.name,
                                                             backdropPath: show.backdropPath,
+                                                            posterPath: show.posterPath,
                                                             voteAverage: show.voteAverage,
                                                             releaseDate: show.firstAirDate,
                                                             id: show.id,
@@ -106,6 +108,11 @@ struct SearchView: View {
             .onChange(of: viewModel.query) { _, _ in
                 Task {
                     await viewModel.search()
+                }
+            }
+            .onAppear {
+                Task {
+                    await viewModel.loadSuggestions()
                 }
             }
             .navigationTitle("Search")

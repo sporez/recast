@@ -15,9 +15,9 @@ public struct ContentView: View {
                     Image(systemName: "magnifyingglass")
                 }
             
-            FavoritesView()
+            ListsView()
                 .tabItem {
-                    Image(systemName: "heart")
+                    Image(systemName: "square.stack.3d.down.right")
                 }
         }
     }

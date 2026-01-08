@@ -44,11 +44,11 @@ struct VideoGalleryView: View {
                                         .fontWeight(.medium)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
-                                        .foregroundStyle(.primary)
+                                        .foregroundStyle(.white)
                                     
                                     Text(video.type)
                                         .font(.caption2)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(.white.opacity(0.7))
                                 }
                                 .frame(width: 200, alignment: .leading)
                             }

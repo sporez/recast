@@ -1,0 +1,25 @@
+{
+  "include-directories": [
+    "/Users/neil/CC/reCast2"
+  ],
+  "context": {
+    "fileFiltering": {
+      "respectGitIgnore": true
+    }
+  },
+  "mcp": {
+    "allowed": ["xcode"]
+  },
+  "tools": {
+    "allowed": [
+      "run_shell_command(ls)",
+      "run_shell_command(mkdir)",
+      "run_shell_command(pwd)",
+      "list_schemes",
+      "build_project"
+    ]
+  },
+  "ui": {
+    "includeThoughts": false
+  }
+}

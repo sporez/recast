@@ -19,20 +19,23 @@ class SearchViewModel: ObservableObject {
     }
     
     func loadSuggestions() async {
-        // Define available pools
+        // Define available pools - all TMDB list endpoints
         let movieOptions: [(String, TMDBEndpoint)] = [
-            ("Trending Movies Today", .trendingMovies),
+            ("Trending Movies", .trendingMovies),
             ("Popular Movies", .popularMovies),
             ("Top Rated Movies", .topRatedMovies),
-            ("Now Playing in Theaters", .nowPlayingMovies)
+            ("Now Playing", .nowPlayingMovies),
+            ("Upcoming Movies", .upcomingMovies)
         ]
-        
+
         let tvOptions: [(String, TMDBEndpoint)] = [
-            ("Trending TV Today", .trendingTV),
+            ("Trending TV", .trendingTV),
             ("Popular TV Shows", .popularTV),
-            ("On The Air", .onTheAirTV)
+            ("Top Rated TV", .topRatedTV),
+            ("On The Air", .onTheAirTV),
+            ("Airing Today", .airingTodayTV)
         ]
-        
+
         // Randomly pick 3 distinct options
         var allOptions = movieOptions.map { ($0.0, $0.1, true) } + tvOptions.map { ($0.0, $0.1, false) } // bool isMovie
         allOptions.shuffle()

@@ -30,14 +30,14 @@ class CategoryViewModel: ObservableObject {
             // Better: switch on endpoint.
             
             switch endpoint {
-            case .trendingMovies, .popularMovies, .topRatedMovies, .similarMovies, .movieRecommendations:
+            case .trendingMovies, .popularMovies, .topRatedMovies, .nowPlayingMovies, .upcomingMovies, .similarMovies, .movieRecommendations, .accountFavoriteMovies, .accountWatchlistMovies, .discoverMovies(_, _, _, _):
                 let response: TMDBResponse<Movie> = try await TMDBService.shared.fetch(endpoint)
-                self.items = response.results.map { MediaItemWrapper(movie: $0) }
-                
-            case .trendingTV, .popularTV, .similarTV, .tvRecommendations:
+                self.items = response.results.filter { $0.posterPath != nil }.map { MediaItemWrapper(movie: $0) }
+
+            case .trendingTV, .popularTV, .topRatedTV, .onTheAirTV, .airingTodayTV, .similarTV, .tvRecommendations, .accountFavoriteTV, .accountWatchlistTV, .discoverTV(_, _, _, _):
                 let response: TMDBResponse<TVShow> = try await TMDBService.shared.fetch(endpoint)
-                self.items = response.results.map { MediaItemWrapper(tv: $0) }
-                
+                self.items = response.results.filter { $0.posterPath != nil }.map { MediaItemWrapper(tv: $0) }
+
             default:
                 break
             }

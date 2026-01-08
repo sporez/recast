@@ -3,26 +3,57 @@ import SwiftUI
 struct BackdropCard: View {
     let title: String
     let backdropPath: String?
+    let posterPath: String?
     let voteAverage: Double
     let releaseDate: String?
     let id: Int
     let type: MediaType
-    
+
+    // Convenience init without posterPath for backwards compatibility
+    init(title: String, backdropPath: String?, voteAverage: Double, releaseDate: String?, id: Int, type: MediaType) {
+        self.title = title
+        self.backdropPath = backdropPath
+        self.posterPath = nil
+        self.voteAverage = voteAverage
+        self.releaseDate = releaseDate
+        self.id = id
+        self.type = type
+    }
+
+    init(title: String, backdropPath: String?, posterPath: String?, voteAverage: Double, releaseDate: String?, id: Int, type: MediaType) {
+        self.title = title
+        self.backdropPath = backdropPath
+        self.posterPath = posterPath
+        self.voteAverage = voteAverage
+        self.releaseDate = releaseDate
+        self.id = id
+        self.type = type
+    }
+
+    private var imageURL: URL? {
+        // Prefer backdrop, fall back to poster
+        if let backdropPath, let url = TMDBConfig.imageURL(path: backdropPath, size: .w780) {
+            return url
+        }
+        if let posterPath, let url = TMDBConfig.imageURL(path: posterPath, size: .w500) {
+            print("BackdropCard: Using poster fallback for '\(title)' - poster: \(posterPath)")
+            return url
+        }
+        print("BackdropCard: NO IMAGE for '\(title)' - backdrop: \(backdropPath ?? "nil"), poster: \(posterPath ?? "nil")")
+        return nil
+    }
+
     var body: some View {
         NavigationLink(value: MediaDestination(id: id, type: type)) {
             ZStack(alignment: .bottomLeading) {
-                // Background Image
-                if let backdropPath, let url = TMDBConfig.imageURL(path: backdropPath, size: .w780) {
-                    AsyncImage(url: url) { phase in
-                        if let image = phase.image {
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                        } else if phase.error != nil {
-                            Color.gray.opacity(0.3)
-                        } else {
-                            Color.gray.opacity(0.1)
-                        }
+                // Background Image - prefer backdrop, fall back to poster
+                if let url = imageURL {
+                    CachedAsyncImage(url: url) { image in
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        Color.gray.opacity(0.1)
                     }
                 } else {
                     Color.gray.opacity(0.3)

@@ -4,6 +4,7 @@ enum MediaType: String, Codable {
     case movie
     case tv
     case person
+    case mixed  // For combined lists (favorites, watchlist, custom lists with both movies and TV)
 }
 
 struct TMDBResponse<T: Codable>: Codable, @unchecked Sendable {
@@ -20,7 +21,7 @@ struct TMDBResponse<T: Codable>: Codable, @unchecked Sendable {
 }
 
 // Common fields often used in lists
-protocol MediaItem: Identifiable, Codable {
+protocol MediaItem: Identifiable, Codable, Sendable {
     var id: Int { get }
     var titleOrName: String { get }
     var posterPath: String? { get }

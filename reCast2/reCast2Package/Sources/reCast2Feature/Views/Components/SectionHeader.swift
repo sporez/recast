@@ -2,11 +2,12 @@ import SwiftUI
 
 struct SectionHeader: View {
     let title: String
-    
+    var isCompact: Bool = false
+
     var body: some View {
         HStack {
             Text(title)
-                .font(.title3.weight(.bold))
+                .font(isCompact ? .headline.weight(.bold) : .title3.weight(.bold))
                 .foregroundStyle(.primary)
             Spacer()
             Image(systemName: "chevron.right")
@@ -14,6 +15,6 @@ struct SectionHeader: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal)
-        .padding(.top, 8)
+        .padding(.top, isCompact ? 4 : 8)
     }
 }

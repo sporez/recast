@@ -1,0 +1,407 @@
+import SwiftUI
+
+struct AccountView: View {
+    @StateObject private var authManager = AuthManager.shared
+    @State private var customLists: [TMDBList] = []
+    @State private var isLoadingLists = false
+    @State private var showCreateListSheet = false
+    @State private var listToDelete: TMDBList?
+    @State private var showDeleteConfirmation = false
+    @State private var apiKey: String = TMDBConfig.apiKey
+    @State private var v4Token: String = TMDBConfig.v4AccessToken
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if authManager.isAuthenticated {
+                    // User Profile Section
+                    Section {
+                        HStack(spacing: 16) {
+                            AsyncImage(url: authManager.currentUser?.avatarUrl) { image in
+                                image
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                            } placeholder: {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .resizable()
+                                    .foregroundStyle(.gray)
+                            }
+                            .frame(width: 60, height: 60)
+                            .clipShape(Circle())
+
+                            VStack(alignment: .leading) {
+                                Text(authManager.currentUser?.name ?? "User")
+                                    .font(.headline)
+                                Text(authManager.currentUser?.username ?? "")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+
+                    // Custom Lists Section
+                    Section {
+                        if isLoadingLists {
+                            HStack {
+                                Spacer()
+                                ProgressView()
+                                Spacer()
+                            }
+                        } else if customLists.isEmpty {
+                            Text("No custom lists yet")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(customLists) { list in
+                                NavigationLink {
+                                    ListDetailView(listId: list.id, title: list.name)
+                                } label: {
+                                    HStack {
+                                        Image(systemName: "list.bullet")
+                                            .foregroundStyle(.blue)
+                                        VStack(alignment: .leading) {
+                                            Text(list.name)
+                                            Text("\(list.itemCount) items")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                            .onDelete(perform: deleteList)
+                        }
+
+                        if authManager.hasV4WriteAccess {
+                            Button {
+                                showCreateListSheet = true
+                            } label: {
+                                Label("Create New List", systemImage: "plus.circle")
+                            }
+                        }
+                    } header: {
+                        Text("My Lists")
+                    } footer: {
+                        if !authManager.hasV4WriteAccess {
+                            Text("Authorize below to create and manage custom lists.")
+                        }
+                    }
+
+                    // Authorization Section (only show if not authorized)
+                    if !authManager.hasV4WriteAccess {
+                        Section {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Enable Custom Lists")
+                                    .font(.headline)
+                                Text("Authorize to create, edit, and add movies/TV shows to your custom TMDB lists.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 4)
+
+                            Button {
+                                authManager.authorizeV4WriteAccess()
+                            } label: {
+                                Label("Authorize List Access", systemImage: "list.badge.ellipsis")
+                            }
+                        } header: {
+                            Text("List Management")
+                        } footer: {
+                            Text("You'll be redirected to TMDB to grant permission.")
+                        }
+                    }
+
+                    // Log Out Section
+                    Section {
+                        Button(role: .destructive) {
+                            authManager.logout()
+                        } label: {
+                            Text("Log Out")
+                        }
+                    }
+                } else {
+                    // Not Logged In
+                    Section {
+                        VStack(spacing: 20) {
+                            Image(systemName: "person.crop.circle.badge.plus")
+                                .font(.system(size: 60))
+                                .foregroundStyle(.blue)
+
+                            Text("Log in to TMDB")
+                                .font(.title2)
+                                .fontWeight(.bold)
+
+                            Text("Create and manage custom lists of movies and TV shows.")
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.secondary)
+
+                            Button {
+                                authManager.login()
+                            } label: {
+                                Text("Log In with TMDB")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity)
+                                    .padding()
+                                    .background(Color.blue)
+                                    .foregroundColor(.white)
+                                    .cornerRadius(10)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding()
+                    }
+                    .listRowBackground(Color.clear)
+                }
+
+                // API Configuration Section (always visible)
+                Section {
+                    SecureField("TMDB API Key (v3)", text: $apiKey)
+                        .onChange(of: apiKey) { _, newValue in
+                            TMDBConfig.apiKey = newValue
+                        }
+                    SecureField("TMDB Access Token (v4)", text: $v4Token)
+                        .onChange(of: v4Token) { _, newValue in
+                            TMDBConfig.v4AccessToken = newValue
+                        }
+                } header: {
+                    Text("API Configuration")
+                } footer: {
+                    Text("The Access Token (v4) is required for mixed-media custom lists. You can find it in your TMDB account settings.")
+                }
+            }
+            .navigationTitle("Account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                }
+            }
+            .navigationDestination(for: MediaDestination.self) { destination in
+                switch destination {
+                case .movie(let id):
+                    MovieDetailView(id: id)
+                case .tv(let id):
+                    TVDetailView(id: id)
+                case .person(let id):
+                    PersonDetailView(id: id)
+                }
+            }
+            .sheet(isPresented: $showCreateListSheet) {
+                CreateListSheet { newList in
+                    customLists.insert(newList, at: 0)
+                }
+            }
+            .confirmationDialog(
+                "Delete \(listToDelete?.name ?? "list")?",
+                isPresented: $showDeleteConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    if let list = listToDelete {
+                        Task { await performDelete(list) }
+                    }
+                }
+                Button("Cancel", role: .cancel) {
+                    listToDelete = nil
+                }
+            } message: {
+                Text("This will permanently delete this list and cannot be undone.")
+            }
+            .task {
+                await loadCustomLists()
+            }
+            .refreshable {
+                await loadCustomLists()
+            }
+        }
+    }
+
+    private func loadCustomLists() async {
+        // v4 API needs the v4 account ID, not the v3 user ID
+        guard let v4AccountId = authManager.v4AccountId else {
+            print("No v4 account ID available - user needs to authorize v4 access")
+            return
+        }
+
+        isLoadingLists = true
+
+        do {
+            let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
+            customLists = response.results
+        } catch {
+            print("Failed to load custom lists: \(error)")
+        }
+
+        isLoadingLists = false
+    }
+
+    private func deleteList(at offsets: IndexSet) {
+        guard let index = offsets.first else { return }
+        listToDelete = customLists[index]
+        showDeleteConfirmation = true
+    }
+
+    private func performDelete(_ list: TMDBList) async {
+        do {
+            let _: StatusResponse = try await TMDBService.shared.delete(endpoint: .v4DeleteList(listId: list.id))
+            customLists.removeAll { $0.id == list.id }
+        } catch {
+            print("Failed to delete list: \(error)")
+        }
+        listToDelete = nil
+    }
+}
+
+// MARK: - Create List Sheet
+
+// MARK: - Account Lists View (for Favorites/Watchlist)
+
+enum AccountListType {
+    case favorites
+    case watchlist
+
+    var title: String {
+        switch self {
+        case .favorites: return "Favorites"
+        case .watchlist: return "Watchlist"
+        }
+    }
+}
+
+struct AccountListsView: View {
+    let listType: AccountListType
+    @State private var selectedMediaType: MediaType = .movie
+    @StateObject private var authManager = AuthManager.shared
+
+    var body: some View {
+        VStack {
+            Picker("Media Type", selection: $selectedMediaType) {
+                Text("Movies").tag(MediaType.movie)
+                Text("TV Shows").tag(MediaType.tv)
+            }
+            .pickerStyle(.segmented)
+            .padding()
+
+            if let sessionId = authManager.sessionId, let accountId = authManager.currentUser?.id {
+                let endpoint = getEndpoint(accountId: accountId, sessionId: sessionId)
+                CategoryView(title: listType.title, endpoint: endpoint)
+                    .id(endpoint)
+            } else {
+                ContentUnavailableView("Please log in", systemImage: "person.slash")
+            }
+        }
+        .navigationTitle(listType.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    func getEndpoint(accountId: Int, sessionId: String) -> TMDBEndpoint {
+        switch (listType, selectedMediaType) {
+        case (.favorites, .movie):
+            return .accountFavoriteMovies(accountId: accountId, sessionId: sessionId)
+        case (.favorites, .tv):
+            return .accountFavoriteTV(accountId: accountId, sessionId: sessionId)
+        case (.watchlist, .movie):
+            return .accountWatchlistMovies(accountId: accountId, sessionId: sessionId)
+        case (.watchlist, .tv):
+            return .accountWatchlistTV(accountId: accountId, sessionId: sessionId)
+        default:
+            return .popularMovies
+        }
+    }
+}
+
+// MARK: - Create List Sheet
+
+struct CreateListSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var listName = ""
+    @State private var listDescription = ""
+    @State private var isPublic = false
+    @State private var isCreating = false
+    @State private var errorMessage: String?
+
+    let onCreated: (TMDBList) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("List Name", text: $listName)
+                    TextField("Description (optional)", text: $listDescription, axis: .vertical)
+                        .lineLimit(3...6)
+                }
+
+                Section {
+                    Toggle("Public List", isOn: $isPublic)
+                } footer: {
+                    Text("Public lists can be viewed by anyone on TMDB.")
+                }
+
+                if let error = errorMessage {
+                    Section {
+                        Text(error)
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("New List")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        dismiss()
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        Task { await createList() }
+                    }
+                    .disabled(listName.trimmingCharacters(in: .whitespaces).isEmpty || isCreating)
+                }
+            }
+            .interactiveDismissDisabled(isCreating)
+        }
+    }
+
+    private func createList() async {
+        isCreating = true
+        errorMessage = nil
+
+        do {
+            let request = CreateListRequest(
+                name: listName.trimmingCharacters(in: .whitespaces),
+                description: listDescription.trimmingCharacters(in: .whitespaces),
+                isPublic: isPublic
+            )
+
+            let response: CreateListResponse = try await TMDBService.shared.post(
+                endpoint: .v4CreateList,
+                body: request
+            )
+
+            if response.success, let listId = response.id {
+                let newList = TMDBList(
+                    id: listId,
+                    name: listName,
+                    description: listDescription,
+                    posterPath: nil,
+                    backdropPath: nil,
+                    itemCount: 0,
+                    averageRating: nil,
+                    runtime: nil,
+                    isPublic: isPublic
+                )
+                onCreated(newList)
+                dismiss()
+            } else {
+                errorMessage = response.statusMessage
+            }
+        } catch {
+            errorMessage = "Failed to create list: \(error.localizedDescription)"
+        }
+
+        isCreating = false
+    }
+}

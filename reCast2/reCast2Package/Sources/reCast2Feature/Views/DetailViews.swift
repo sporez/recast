@@ -3,11 +3,13 @@ import SwiftUI
 struct MovieDetailView: View {
     let id: Int
     @StateObject private var viewModel: MovieDetailViewModel
-    @ObservedObject private var favoritesManager = FavoritesManager.shared
+    @ObservedObject private var authManager = AuthManager.shared
     @State private var safariURL: URL?
     @State private var spoilerSettings = SpoilerSettings()
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
+    @State private var showRatingSheet = false
+    @State private var showLoginSheet = false
     
     init(id: Int) {
         self.id = id
@@ -27,6 +29,15 @@ struct MovieDetailView: View {
                         runtimeOrSeasons: formatRuntime(movie.runtime),
                         genres: movie.genres
                     )
+                    
+                    InlineRatingView(
+                        rating: viewModel.userRating,
+                        onRate: { val in Task { await viewModel.rate(value: val) } },
+                        onDelete: { Task { await viewModel.deleteRating() } },
+                        onLoginRequired: { showLoginSheet = true }
+                    )
+                    .padding(.horizontal)
+                    .padding(.top, -12) // Pull it closer to the header
                     
                     VStack(alignment: .leading, spacing: 24) {
                         // Tagline
@@ -144,57 +155,85 @@ struct MovieDetailView: View {
         }
         .ignoresSafeArea(edges: .top)
         .toolbar {
-            if let movie = viewModel.movie {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 8) {
-                        let isFav = favoritesManager.isFavorite(id: movie.id, type: .movie)
-                        Button {
-                            let item = FavoriteItem(id: movie.id, type: .movie, title: movie.title, posterPath: movie.posterPath, voteAverage: movie.voteAverage, releaseDate: movie.releaseDate)
-                            favoritesManager.toggle(item)
-                        } label: {
-                            Image(systemName: isFav ? "pin.fill" : "pin")
-                        }
-                        
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 8) {
+                    if authManager.isAuthenticated {
                         Menu {
-                            Button {
-                                let item = FavoriteItem(id: movie.id, type: .movie, title: movie.title, posterPath: movie.posterPath, voteAverage: movie.voteAverage, releaseDate: movie.releaseDate)
-                                favoritesManager.toggle(item)
-                            } label: {
-                                Label(isFav ? "Remove from Favorites" : "Add to Favorites", systemImage: isFav ? "heart.slash" : "heart")
+                            Section {
+                                Button {
+                                    Task { await viewModel.toggleFavorite() }
+                                } label: {
+                                    Label(viewModel.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: viewModel.isFavorite ? "heart.fill" : "heart")
+                                }
+
+                                Button {
+                                    Task { await viewModel.toggleWatchlist() }
+                                } label: {
+                                    Label(viewModel.isWatchlist ? "Remove from Watch Later" : "Add to Watch Later", systemImage: viewModel.isWatchlist ? "bookmark.fill" : "bookmark")
+                                }
                             }
-                            
-                            ShareLink(item: URL(string: "https://www.themoviedb.org/movie/\(movie.id)")!) {
-                                Label("Share", systemImage: "square.and.arrow.up")
+
+                            if !viewModel.customLists.isEmpty {
+                                Section("Custom Lists") {
+                                    ForEach(viewModel.customLists) { list in
+                                        Button {
+                                            Task { await viewModel.toggleListMembership(list) }
+                                        } label: {
+                                            Label(
+                                                viewModel.isInList(list.id) ? "Remove from \(list.name)" : "Add to \(list.name)",
+                                                systemImage: viewModel.isInList(list.id) ? "checkmark.circle.fill" : "plus.circle"
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            
-                            Divider()
-                            
+                        } label: {
+                            Image(systemName: viewModel.isInAnyList ? "checkmark.circle.fill" : "plus.circle")
+                                .foregroundStyle(.white)
+                        }
+                    } else {
+                        Button {
+                            showLoginSheet = true
+                        } label: {
+                            Image(systemName: "plus.circle")
+                                .foregroundStyle(.white)
+                        }
+                    }
+
+                    Menu {
+                        ShareLink(item: URL(string: "https://www.themoviedb.org/movie/\(id)")!) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+
+                        Divider()
+
+                        if let movie = viewModel.movie {
                             if let imdbId = movie.imdbId {
                                 Button {
                                     safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/awards")
                                 } label: {
                                     Label("Awards", systemImage: "trophy")
                                 }
-                                
+
                                 Button {
                                     safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/parentalguide")
                                 } label: {
                                     Label("Parental Guidance", systemImage: "exclamationmark.shield")
                                 }
-                                
+
                                 Button {
                                     safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/technical")
                                 } label: {
                                     Label("Technical Details", systemImage: "gearshape.2")
                                 }
                             }
-                            
+
                             Button {
                                 safariURL = URL(string: "https://en.wikipedia.org/wiki/Special:Search?search=\(movie.title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")
                             } label: {
                                 Label("Wikipedia", systemImage: "book")
                             }
-                            
+
                             if let homepage = movie.homepage, let url = URL(string: homepage) {
                                 Button {
                                     safariURL = url
@@ -202,9 +241,10 @@ struct MovieDetailView: View {
                                     Label("Website", systemImage: "safari")
                                 }
                             }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
                         }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .foregroundStyle(.white)
                     }
                 }
             }
@@ -219,6 +259,14 @@ struct MovieDetailView: View {
         .sheet(isPresented: $showWatchProviders) {
             WatchProvidersView(id: id, type: .movie, title: viewModel.movie?.title ?? "", posterPath: viewModel.movie?.posterPath)
         }
+        .sheet(isPresented: $showRatingSheet) {
+            RatingSheet(title: viewModel.movie?.title ?? "Movie", currentRating: viewModel.userRating) { rating in
+                Task { await viewModel.rate(value: rating) }
+            }
+        }
+        .sheet(isPresented: $showLoginSheet) {
+            AccountView()
+        }
         .task {
             spoilerSettings = SpoilerSettings.load()
             await viewModel.load()
@@ -226,6 +274,25 @@ struct MovieDetailView: View {
         .onChange(of: spoilerSettings) { _, newValue in
             newValue.save()
         }
+        .overlay(alignment: .top) {
+            if let msg = viewModel.successMessage {
+                Text(msg)
+                    .font(.subheadline.bold())
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .padding(.top, 100)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .onAppear {
+                        Task {
+                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            viewModel.successMessage = nil
+                        }
+                    }
+            }
+        }
+        .animation(.spring(), value: viewModel.successMessage)
     }
     
     private func formatRuntime(_ minutes: Int?) -> String {
@@ -251,11 +318,13 @@ extension URL: Identifiable {
 struct TVDetailView: View {
     let id: Int
     @StateObject private var viewModel: TVDetailViewModel
-    @ObservedObject private var favoritesManager = FavoritesManager.shared
+    @ObservedObject private var authManager = AuthManager.shared
     @State private var safariURL: URL?
     @State private var spoilerSettings = SpoilerSettings()
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
+    @State private var showRatingSheet = false
+    @State private var showLoginSheet = false
     
     init(id: Int) {
         self.id = id
@@ -275,6 +344,15 @@ struct TVDetailView: View {
                         runtimeOrSeasons: "\(show.numberOfSeasons ?? 0) Seasons",
                         genres: show.genres
                     )
+                    
+                    InlineRatingView(
+                        rating: viewModel.userRating,
+                        onRate: { val in Task { await viewModel.rate(value: val) } },
+                        onDelete: { Task { await viewModel.deleteRating() } },
+                        onLoginRequired: { showLoginSheet = true }
+                    )
+                    .padding(.horizontal)
+                    .padding(.top, -12)
                     
                     VStack(alignment: .leading, spacing: 24) {
                         if let tagline = show.tagline, !tagline.isEmpty {
@@ -419,57 +497,85 @@ struct TVDetailView: View {
         }
         .ignoresSafeArea(edges: .top)
         .toolbar {
-            if let show = viewModel.show {
-                ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 8) {
-                        let isFav = favoritesManager.isFavorite(id: show.id, type: .tv)
-                        Button {
-                            let item = FavoriteItem(id: show.id, type: .tv, title: show.name, posterPath: show.posterPath, voteAverage: show.voteAverage, releaseDate: show.firstAirDate)
-                            favoritesManager.toggle(item)
-                        } label: {
-                            Image(systemName: isFav ? "pin.fill" : "pin")
-                        }
-                        
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 8) {
+                    if authManager.isAuthenticated {
                         Menu {
-                            Button {
-                                let item = FavoriteItem(id: show.id, type: .tv, title: show.name, posterPath: show.posterPath, voteAverage: show.voteAverage, releaseDate: show.firstAirDate)
-                                favoritesManager.toggle(item)
-                            } label: {
-                                Label(isFav ? "Remove from Favorites" : "Add to Favorites", systemImage: isFav ? "heart.slash" : "heart")
+                            Section {
+                                Button {
+                                    Task { await viewModel.toggleFavorite() }
+                                } label: {
+                                    Label(viewModel.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: viewModel.isFavorite ? "heart.fill" : "heart")
+                                }
+
+                                Button {
+                                    Task { await viewModel.toggleWatchlist() }
+                                } label: {
+                                    Label(viewModel.isWatchlist ? "Remove from Watch Later" : "Add to Watch Later", systemImage: viewModel.isWatchlist ? "bookmark.fill" : "bookmark")
+                                }
                             }
-                            
-                            ShareLink(item: URL(string: "https://www.themoviedb.org/tv/\(show.id)")!) {
-                                Label("Share", systemImage: "square.and.arrow.up")
+
+                            if !viewModel.customLists.isEmpty {
+                                Section("Custom Lists") {
+                                    ForEach(viewModel.customLists) { list in
+                                        Button {
+                                            Task { await viewModel.toggleListMembership(list) }
+                                        } label: {
+                                            Label(
+                                                viewModel.isInList(list.id) ? "Remove from \(list.name)" : "Add to \(list.name)",
+                                                systemImage: viewModel.isInList(list.id) ? "checkmark.circle.fill" : "plus.circle"
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                            
-                            Divider()
-                            
+                        } label: {
+                            Image(systemName: viewModel.isInAnyList ? "checkmark.circle.fill" : "plus.circle")
+                                .foregroundStyle(.white)
+                        }
+                    } else {
+                        Button {
+                            showLoginSheet = true
+                        } label: {
+                            Image(systemName: "plus.circle")
+                                .foregroundStyle(.white)
+                        }
+                    }
+
+                    Menu {
+                        ShareLink(item: URL(string: "https://www.themoviedb.org/tv/\(id)")!) {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+
+                        Divider()
+
+                        if let show = viewModel.show {
                             if let imdbId = show.imdbId {
                                 Button {
                                     safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/awards")
                                 } label: {
                                     Label("Awards", systemImage: "trophy")
                                 }
-                                
+
                                 Button {
                                     safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/parentalguide")
                                 } label: {
                                     Label("Parental Guidance", systemImage: "exclamationmark.shield")
                                 }
-                                
+
                                 Button {
                                     safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/technical")
                                 } label: {
                                     Label("Technical Details", systemImage: "gearshape.2")
                                 }
                             }
-                            
+
                             Button {
                                 safariURL = URL(string: "https://en.wikipedia.org/wiki/Special:Search?search=\(show.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")
                             } label: {
                                 Label("Wikipedia", systemImage: "book")
                             }
-                            
+
                             if let homepage = show.homepage, let url = URL(string: homepage) {
                                 Button {
                                     safariURL = url
@@ -477,9 +583,10 @@ struct TVDetailView: View {
                                     Label("Website", systemImage: "safari")
                                 }
                             }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
                         }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .foregroundStyle(.white)
                     }
                 }
             }
@@ -494,6 +601,9 @@ struct TVDetailView: View {
         .sheet(isPresented: $showWatchProviders) {
             WatchProvidersView(id: id, type: .tv, title: viewModel.show?.name ?? "", posterPath: viewModel.show?.posterPath)
         }
+        .sheet(isPresented: $showLoginSheet) {
+            AccountView()
+        }
         .task {
             spoilerSettings = SpoilerSettings.load()
             await viewModel.load()
@@ -501,47 +611,260 @@ struct TVDetailView: View {
         .onChange(of: spoilerSettings) { _, newValue in
             newValue.save()
         }
+        .overlay(alignment: .top) {
+            if let msg = viewModel.successMessage {
+                Text(msg)
+                    .font(.subheadline.bold())
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Capsule())
+                    .padding(.top, 100)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .onAppear {
+                        Task {
+                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            viewModel.successMessage = nil
+                        }
+                    }
+            }
+        }
+        .animation(.spring(), value: viewModel.successMessage)
     }
 }
 
 
 
 struct SettingsView: View {
-    @State private var apiKey: String = TMDBConfig.apiKey
     @AppStorage("isCompactMode") private var isCompactMode = false
+    @State private var discoverSettings: DiscoverSettings = DiscoverSettings.load()
+    @State private var customLists: [TMDBList] = []
+    @State private var isLoadingCustomLists = false
+    @StateObject private var authManager = AuthManager.shared
     @Environment(\.dismiss) var dismiss
-    
+
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("Compact Home View", isOn: $isCompactMode)
+                    Toggle("Compact View", isOn: $isCompactMode)
                 } header: {
                     Text("Appearance")
                 }
-                
+
                 Section {
-                    SecureField("TMDB API Key", text: $apiKey)
+                    Toggle("Show Dates on Movies", isOn: Binding(
+                        get: { discoverSettings.showMovieDates },
+                        set: { discoverSettings.showMovieDates = $0; discoverSettings.save() }
+                    ))
+                    Toggle("Show Dates on TV Shows", isOn: Binding(
+                        get: { discoverSettings.showTVDates },
+                        set: { discoverSettings.showTVDates = $0; discoverSettings.save() }
+                    ))
+                    Toggle("Show Ratings on Movies", isOn: Binding(
+                        get: { discoverSettings.showMovieRatings },
+                        set: { discoverSettings.showMovieRatings = $0; discoverSettings.save() }
+                    ))
+                    Toggle("Show Ratings on TV Shows", isOn: Binding(
+                        get: { discoverSettings.showTVRatings },
+                        set: { discoverSettings.showTVRatings = $0; discoverSettings.save() }
+                    ))
                 } header: {
-                    Text("API Configuration")
+                    Text("Display Options")
+                }
+
+                Section {
+                    ForEach(discoverSettings.allListsOrdered()) { list in
+                        DiscoverListRow(
+                            list: list,
+                            isEnabled: discoverSettings.isEnabled(list.id),
+                            dateRange: discoverSettings.dateRange(for: list.id),
+                            onToggle: {
+                                discoverSettings.toggle(list.id)
+                                discoverSettings.save()
+                            },
+                            onDateRangeChange: { newRange in
+                                discoverSettings.setDateRange(newRange, for: list.id)
+                                discoverSettings.save()
+                            }
+                        )
+                    }
+                    .onMove { from, to in
+                        discoverSettings.move(fromOffsets: from, toOffset: to)
+                        discoverSettings.save()
+                    }
+                } header: {
+                    Text("Discover Lists")
                 } footer: {
-                    Text("Enter your TMDB API v3 key here. You can get one from thetmdb.org.")
+                    Text("Toggle lists on/off, drag to reorder, and tap the calendar icon to adjust date ranges.")
+                }
+                .environment(\.editMode, .constant(.active))
+
+                // Custom Lists Section (only if authenticated with v4)
+                if authManager.v4AccountId != nil {
+                    Section {
+                        if isLoadingCustomLists {
+                            HStack {
+                                Spacer()
+                                ProgressView()
+                                Spacer()
+                            }
+                        } else if customLists.isEmpty {
+                            Text("No custom lists")
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(customLists) { list in
+                                CustomListRow(
+                                    list: list,
+                                    isEnabled: discoverSettings.isCustomListEnabled(list.id),
+                                    onToggle: {
+                                        discoverSettings.toggleCustomList(list.id)
+                                        discoverSettings.save()
+                                    }
+                                )
+                            }
+                            .onMove { from, to in
+                                // Reorder custom lists
+                                var reorderedLists = customLists
+                                reorderedLists.move(fromOffsets: from, toOffset: to)
+                                customLists = reorderedLists
+                                discoverSettings.customListIds = reorderedLists.map { $0.id }
+                                discoverSettings.save()
+                            }
+                        }
+                    } header: {
+                        Text("My Custom Lists")
+                    } footer: {
+                        Text("Your TMDB custom lists. Enable them to show on the Discover page.")
+                    }
+                    .environment(\.editMode, .constant(.active))
                 }
             }
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        TMDBConfig.apiKey = apiKey
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button("Done") {
                         dismiss()
                     }
                 }
             }
+            .task {
+                await loadCustomLists()
+            }
+        }
+    }
+
+    private func loadCustomLists() async {
+        guard let v4AccountId = authManager.v4AccountId else { return }
+        isLoadingCustomLists = true
+
+        do {
+            let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
+
+            // Sync with settings (handles deleted lists, adds new ones)
+            discoverSettings.syncCustomLists(with: response.results)
+            discoverSettings.save()
+
+            // Order lists according to settings
+            let orderedIds = discoverSettings.customListIds
+            customLists = orderedIds.compactMap { id in
+                response.results.first { $0.id == id }
+            }
+        } catch {
+            print("Failed to load custom lists: \(error)")
+        }
+
+        isLoadingCustomLists = false
+    }
+}
+
+struct CustomListRow: View {
+    let list: TMDBList
+    let isEnabled: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        HStack {
+            Button {
+                onToggle()
+            } label: {
+                Image(systemName: isEnabled ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isEnabled ? .blue : .secondary)
+                    .font(.title3)
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(list.name)
+                    .foregroundStyle(isEnabled ? .primary : .secondary)
+                Text("\(list.itemCount) items")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+        }
+    }
+}
+
+struct DiscoverListRow: View {
+    let list: DiscoverListDefinition
+    let isEnabled: Bool
+    let dateRange: DateRangeType?
+    let onToggle: () -> Void
+    let onDateRangeChange: (DateRangeType) -> Void
+
+    var body: some View {
+        HStack {
+            Button {
+                onToggle()
+            } label: {
+                Image(systemName: isEnabled ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isEnabled ? .blue : .secondary)
+                    .font(.title3)
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(list.title)
+                    .foregroundStyle(isEnabled ? .primary : .secondary)
+
+                if list.isDateConfigurable, let range = dateRange {
+                    Text(range.displayName)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+
+            if list.isDateConfigurable {
+                Menu {
+                    let options = list.dateConfigType == .pastDays
+                        ? DateRangeType.pastOptions
+                        : DateRangeType.futureOptions
+                    ForEach(options, id: \.self) { option in
+                        Button {
+                            onDateRangeChange(option)
+                        } label: {
+                            HStack {
+                                Text(option.displayName)
+                                if option == dateRange {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "calendar")
+                        .foregroundStyle(.blue)
+                        .font(.body)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(.secondary)
         }
     }
 }
