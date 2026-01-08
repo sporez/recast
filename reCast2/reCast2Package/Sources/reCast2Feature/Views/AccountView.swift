@@ -192,6 +192,7 @@ struct AccountView: View {
                 CreateListSheet { newList in
                     customLists.insert(newList, at: 0)
                 }
+                .presentationDetents([.medium])
             }
             .confirmationDialog(
                 "Delete \(listToDelete?.name ?? "list")?",
