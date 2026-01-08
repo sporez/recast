@@ -43,7 +43,8 @@ fastlane/test_output
 .gemini/
 .gemini-clipboard/
 .claude/
-.cursor/
+.cursor/*
+!.cursor/rules/
 
 # Temporary files
 tmp/

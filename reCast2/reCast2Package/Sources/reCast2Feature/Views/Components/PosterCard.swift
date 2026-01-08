@@ -34,30 +34,16 @@ struct PosterCard: View {
         NavigationLink(value: MediaDestination(id: id, type: type)) {
             VStack(alignment: .leading, spacing: isCompact ? 4 : 8) {
                 // Poster Image
-                AsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { phase in
-                    switch phase {
-                    case .empty:
-                        Rectangle()
-                            .fill(.ultraThinMaterial)
-                            .overlay {
-                                ProgressView()
-                            }
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    case .failure(let error):
-                        let _ = print("PosterCard Image Error: \(error.localizedDescription) for path: \(posterPath ?? "nil")")
-                        Rectangle()
-                            .fill(.thinMaterial)
-                            .overlay {
-                                Image(systemName: "film")
-                                    .font(.largeTitle)
-                                    .foregroundStyle(.secondary)
-                            }
-                    @unknown default:
-                        EmptyView()
-                    }
+                CachedAsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { image in
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                } placeholder: {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .overlay {
+                            ProgressView()
+                        }
                 }
                 .modifier(CardFrameModifier(fixedWidth: fixedWidth))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

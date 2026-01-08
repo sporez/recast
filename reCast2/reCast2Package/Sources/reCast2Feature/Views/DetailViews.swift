@@ -642,6 +642,11 @@ struct SettingsView: View {
     @State private var isLoadingCustomLists = false
     @StateObject private var authManager = AuthManager.shared
     @Environment(\.dismiss) var dismiss
+    @State private var showAdvancedSettings = false
+    @State private var cacheConfig = CacheConfiguration.load()
+    @State private var cacheSize: (memory: Int, disk: Int) = (0, 0)
+    @State private var cacheStats = CacheService.CacheStats()
+    @State private var showClearCacheAlert = false
 
     var body: some View {
         NavigationStack {
@@ -671,6 +676,104 @@ struct SettingsView: View {
                     ))
                 } header: {
                     Text("Display Options")
+                }
+
+                Section {
+                    Button {
+                        showAdvancedSettings.toggle()
+                    } label: {
+                        HStack {
+                            Text("Advanced")
+                            Spacer()
+                            Image(systemName: showAdvancedSettings ? "chevron.down" : "chevron.right")
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                        }
+                    }
+                    .foregroundStyle(.primary)
+
+                    if showAdvancedSettings {
+                        // Cache Stats
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Cache Performance")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+
+                            HStack {
+                                Text("Hit Rate")
+                                Spacer()
+                                Text("\(Int(cacheStats.hitRate * 100))%")
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            HStack {
+                                Text("Memory")
+                                Spacer()
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(cacheSize.memory), countStyle: .memory))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            HStack {
+                                Text("Disk")
+                                Spacer()
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(cacheSize.disk), countStyle: .file))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .font(.subheadline)
+
+                        // Cache TTL Settings
+                        Group {
+                            TimeIntervalPicker(
+                                title: "Trending Lists",
+                                value: Binding(
+                                    get: { cacheConfig.trendingTTL },
+                                    set: { cacheConfig.trendingTTL = $0; saveCacheConfig() }
+                                )
+                            )
+
+                            TimeIntervalPicker(
+                                title: "Popular Lists",
+                                value: Binding(
+                                    get: { cacheConfig.popularTTL },
+                                    set: { cacheConfig.popularTTL = $0; saveCacheConfig() }
+                                )
+                            )
+
+                            TimeIntervalPicker(
+                                title: "Discover Lists",
+                                value: Binding(
+                                    get: { cacheConfig.discoverTTL },
+                                    set: { cacheConfig.discoverTTL = $0; saveCacheConfig() }
+                                )
+                            )
+
+                            TimeIntervalPicker(
+                                title: "Details",
+                                value: Binding(
+                                    get: { cacheConfig.detailsTTL },
+                                    set: { cacheConfig.detailsTTL = $0; saveCacheConfig() }
+                                )
+                            )
+
+                            TimeIntervalPicker(
+                                title: "Search",
+                                value: Binding(
+                                    get: { cacheConfig.searchTTL },
+                                    set: { cacheConfig.searchTTL = $0; saveCacheConfig() }
+                                )
+                            )
+                        }
+
+                        Button(role: .destructive) {
+                            showClearCacheAlert = true
+                        } label: {
+                            HStack {
+                                Image(systemName: "trash")
+                                Text("Clear All Cache")
+                            }
+                        }
+                    }
                 }
 
                                 Section {
@@ -761,6 +864,18 @@ struct SettingsView: View {
             }
             .task {
                 await loadCustomLists()
+                await loadCacheStats()
+            }
+            .alert("Clear Cache", isPresented: $showClearCacheAlert) {
+                Button("Cancel", role: .cancel) {}
+                Button("Clear", role: .destructive) {
+                    Task {
+                        await TMDBService.shared.clearAllCache()
+                        await loadCacheStats()
+                    }
+                }
+            } message: {
+                Text("This will clear all cached API responses and images. The app will reload data from TMDB.")
             }
         }
     }
@@ -786,6 +901,63 @@ struct SettingsView: View {
         }
 
         isLoadingCustomLists = false
+    }
+
+    private func loadCacheStats() async {
+        cacheSize = await CacheService.shared.getCacheSize()
+        cacheStats = await CacheService.shared.getStats()
+    }
+
+    private func saveCacheConfig() {
+        Task {
+            await CacheService.shared.updateConfiguration(cacheConfig)
+        }
+    }
+}
+
+struct TimeIntervalPicker: View {
+    let title: String
+    @Binding var value: TimeInterval
+
+    private let options: [(label: String, value: TimeInterval)] = [
+        ("15 min", 900),
+        ("30 min", 1800),
+        ("1 hour", 3600),
+        ("2 hours", 7200),
+        ("6 hours", 21600),
+        ("12 hours", 43200),
+        ("24 hours", 86400)
+    ]
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Menu {
+                ForEach(options, id: \.value) { option in
+                    Button {
+                        value = option.value
+                    } label: {
+                        HStack {
+                            Text(option.label)
+                            if value == option.value {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Text(formatTimeInterval(value))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func formatTimeInterval(_ interval: TimeInterval) -> String {
+        if let match = options.first(where: { $0.value == interval }) {
+            return match.label
+        }
+        return "\(Int(interval / 60)) min"
     }
 }
 

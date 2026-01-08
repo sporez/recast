@@ -63,7 +63,9 @@ class DiscoverViewModel: ObservableObject {
         let showSubtitle: Bool
     }
 
-    func loadData() async {
+    /// Load discover data
+    /// - Parameter bypassCache: If true, fetches fresh data from API (use for pull-to-refresh)
+    func loadData(bypassCache: Bool = false) async {
         isLoading = true
         errorMessage = nil
 
@@ -74,7 +76,7 @@ class DiscoverViewModel: ObservableObject {
         var customListsMetadata: [TMDBList] = []
         if let v4AccountId = AuthManager.shared.v4AccountId {
             do {
-                let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
+                let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId), bypassCache: bypassCache)
                 customListsMetadata = response.results
             } catch {
                 print("Failed to fetch custom lists metadata: \(error)")
@@ -86,7 +88,7 @@ class DiscoverViewModel: ObservableObject {
             // Fetch standard lists
             for listDef in enabledLists {
                 group.addTask {
-                    await self.fetchSection(for: listDef, settings: settings)
+                    await self.fetchSection(for: listDef, settings: settings, bypassCache: bypassCache)
                 }
             }
 
@@ -94,7 +96,7 @@ class DiscoverViewModel: ObservableObject {
             for customListId in settings.enabledCustomListIds {
                 if let listMeta = customListsMetadata.first(where: { $0.id == customListId }) {
                     group.addTask {
-                        await self.fetchCustomListSection(listId: customListId, listName: listMeta.name, settings: settings)
+                        await self.fetchCustomListSection(listId: customListId, listName: listMeta.name, settings: settings, bypassCache: bypassCache)
                     }
                 }
             }
@@ -121,13 +123,13 @@ class DiscoverViewModel: ObservableObject {
         isLoading = false
     }
 
-    private func fetchSection(for listDef: DiscoverListDefinition, settings: DiscoverSettings) async -> DiscoverSection? {
+    private func fetchSection(for listDef: DiscoverListDefinition, settings: DiscoverSettings, bypassCache: Bool) async -> DiscoverSection? {
         do {
             switch listDef.type {
             case .tv:
                 let endpoint = mapToEndpoint(listDef.endpointName, listId: listDef.id, settings: settings)
                 guard let endpoint = endpoint else { return nil }
-                let response: TMDBResponse<TVShow> = try await TMDBService.shared.fetch(endpoint)
+                let response: TMDBResponse<TVShow> = try await TMDBService.shared.fetch(endpoint, bypassCache: bypassCache)
                 // Filter out items without poster images
                 let filteredResults = response.results.filter { $0.posterPath != nil && !$0.posterPath!.isEmpty }
                 return DiscoverSection(
@@ -142,7 +144,7 @@ class DiscoverViewModel: ObservableObject {
             case .movie:
                 let endpoint = mapToEndpoint(listDef.endpointName, listId: listDef.id, settings: settings)
                 guard let endpoint = endpoint else { return nil }
-                let response: TMDBResponse<Movie> = try await TMDBService.shared.fetch(endpoint)
+                let response: TMDBResponse<Movie> = try await TMDBService.shared.fetch(endpoint, bypassCache: bypassCache)
                 // Filter out items without poster images
                 let filteredResults = response.results.filter { $0.posterPath != nil && !$0.posterPath!.isEmpty }
                 return DiscoverSection(
@@ -156,7 +158,7 @@ class DiscoverViewModel: ObservableObject {
                 )
             case .mixed:
                 // Handle combined account lists (favorites, watchlist)
-                return await fetchMixedSection(for: listDef, settings: settings)
+                return await fetchMixedSection(for: listDef, settings: settings, bypassCache: bypassCache)
             case .person:
                 // Person type not supported for discover lists
                 return nil
@@ -167,7 +169,7 @@ class DiscoverViewModel: ObservableObject {
         }
     }
 
-    private func fetchMixedSection(for listDef: DiscoverListDefinition, settings: DiscoverSettings) async -> DiscoverSection? {
+    private func fetchMixedSection(for listDef: DiscoverListDefinition, settings: DiscoverSettings, bypassCache: Bool) async -> DiscoverSection? {
         // Requires authentication
         guard let sessionId = AuthManager.shared.sessionId,
               let accountId = AuthManager.shared.currentUser?.id else {
@@ -179,15 +181,15 @@ class DiscoverViewModel: ObservableObject {
 
             switch listDef.endpointName {
             case "accountFavorites":
-                async let moviesResponse: TMDBResponse<Movie> = TMDBService.shared.fetch(.accountFavoriteMovies(accountId: accountId, sessionId: sessionId))
-                async let tvResponse: TMDBResponse<TVShow> = TMDBService.shared.fetch(.accountFavoriteTV(accountId: accountId, sessionId: sessionId))
+                async let moviesResponse: TMDBResponse<Movie> = TMDBService.shared.fetch(.accountFavoriteMovies(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
+                async let tvResponse: TMDBResponse<TVShow> = TMDBService.shared.fetch(.accountFavoriteTV(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
 
                 let (movies, tv) = try await (moviesResponse, tvResponse)
                 mixedItems = movies.results.map { MixedMediaItem(from: $0) } + tv.results.map { MixedMediaItem(from: $0) }
 
             case "accountWatchlist":
-                async let moviesResponse: TMDBResponse<Movie> = TMDBService.shared.fetch(.accountWatchlistMovies(accountId: accountId, sessionId: sessionId))
-                async let tvResponse: TMDBResponse<TVShow> = TMDBService.shared.fetch(.accountWatchlistTV(accountId: accountId, sessionId: sessionId))
+                async let moviesResponse: TMDBResponse<Movie> = TMDBService.shared.fetch(.accountWatchlistMovies(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
+                async let tvResponse: TMDBResponse<TVShow> = TMDBService.shared.fetch(.accountWatchlistTV(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
 
                 let (movies, tv) = try await (moviesResponse, tvResponse)
                 mixedItems = movies.results.map { MixedMediaItem(from: $0) } + tv.results.map { MixedMediaItem(from: $0) }
@@ -223,9 +225,9 @@ class DiscoverViewModel: ObservableObject {
         }
     }
 
-    private func fetchCustomListSection(listId: Int, listName: String, settings: DiscoverSettings) async -> DiscoverSection? {
+    private func fetchCustomListSection(listId: Int, listName: String, settings: DiscoverSettings, bypassCache: Bool) async -> DiscoverSection? {
         do {
-            let response: TMDBListDetail = try await TMDBService.shared.fetch(.v4ListDetails(listId: listId))
+            let response: TMDBListDetail = try await TMDBService.shared.fetch(.v4ListDetails(listId: listId), bypassCache: bypassCache)
 
             let mixedItems = response.results.map { MixedMediaItem(from: $0) }
 

@@ -55,11 +55,13 @@ class AddToListViewModel: ObservableObject {
                 endpoint: .markFavorite(accountId: user.id, sessionId: sessionId),
                 body: FavoriteRequest(mediaType: mediaType.rawValue, mediaId: mediaId, favorite: newValue)
             )
+            // Invalidate user cache so favorites list updates immediately
+            await TMDBService.shared.invalidateUserCache()
         } catch {
             isFavorite = !newValue
         }
     }
-    
+
     func toggleWatchlist() async {
         guard let user = AuthManager.shared.currentUser, let sessionId = AuthManager.shared.sessionId else { return }
         let newValue = !isWatchlist
@@ -69,11 +71,13 @@ class AddToListViewModel: ObservableObject {
                 endpoint: .addToWatchlist(accountId: user.id, sessionId: sessionId),
                 body: WatchlistRequest(mediaType: mediaType.rawValue, mediaId: mediaId, watchlist: newValue)
             )
+            // Invalidate user cache so watchlist updates immediately
+            await TMDBService.shared.invalidateUserCache()
         } catch {
             isWatchlist = !newValue
         }
     }
-    
+
     func addToList(_ list: TMDBList) async -> Bool {
         isLoading = true
         error = nil
@@ -84,6 +88,8 @@ class AddToListViewModel: ObservableObject {
                 body: V4UpdateItemsRequest(items: [V4ListItemRequest(mediaType: mediaType.rawValue, mediaId: mediaId)])
             )
             self.successMessage = "Added to \(list.name)"
+            // Invalidate user cache so custom lists update immediately
+            await TMDBService.shared.invalidateUserCache()
             isLoading = false
             return true
         } catch {

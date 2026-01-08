@@ -53,7 +53,8 @@ struct DiscoverView: View {
                         .padding(.vertical)
                     }
                     .refreshable {
-                        await viewModel.loadData()
+                        // Always fetch fresh data on pull-to-refresh
+                        await viewModel.loadData(bypassCache: true)
                     }
                 }
             }

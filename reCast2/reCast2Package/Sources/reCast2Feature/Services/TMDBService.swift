@@ -191,17 +191,27 @@ actor TMDBService {
     static let shared = TMDBService()
     private let baseURL = "https://api.themoviedb.org"
     private let decoder: JSONDecoder
-    
+    private let cache = CacheService.shared
+
     private init() {
         decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .useDefaultKeys // Models already handle keys
     }
-    
-    func fetch<T: Codable>(_ endpoint: TMDBEndpoint) async throws -> T {
+
+    /// Fetch data from TMDB API with caching support
+    /// - Parameters:
+    ///   - endpoint: The TMDB endpoint to fetch from
+    ///   - bypassCache: If true, skip cache and fetch fresh data (use for pull-to-refresh)
+    func fetch<T: Codable & Sendable>(_ endpoint: TMDBEndpoint, bypassCache: Bool = false) async throws -> T {
         guard !TMDBConfig.apiKey.isEmpty else {
             throw TMDBError.missingApiKey
         }
-        
+
+        // Check cache first (unless bypassed)
+        if !bypassCache, let cached: T = await cache.get(endpoint) {
+            return cached
+        }
+
         let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
         let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
         
@@ -236,15 +246,18 @@ actor TMDBService {
             }
             throw TMDBError.invalidResponse
         }
-        
+
         do {
-            return try decoder.decode(T.self, from: data)
+            let result = try decoder.decode(T.self, from: data)
+            // Store in cache for future requests
+            await cache.set(result, for: endpoint)
+            return result
         } catch {
             print("Decoding error for \(endpoint): \(error)")
             throw TMDBError.decodingError
         }
     }
-    
+
     func post<T: Codable, U: Encodable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
         guard !TMDBConfig.apiKey.isEmpty else {
             throw TMDBError.missingApiKey
@@ -410,6 +423,38 @@ actor TMDBService {
             print("Decoding error for \(endpoint): \(error)")
             throw TMDBError.decodingError
         }
+    }
+
+    // MARK: - Cache Management
+
+    /// Invalidate cache for a specific endpoint
+    func invalidateCache(for endpoint: TMDBEndpoint) async {
+        await cache.invalidate(endpoint)
+    }
+
+    /// Invalidate all cached user-specific data (favorites, watchlists, lists)
+    func invalidateUserCache() async {
+        await cache.invalidatePattern("account")
+        await cache.invalidatePattern("v4/account")
+        await cache.invalidatePattern("/4/list")
+        await cache.invalidatePattern("/list/")
+    }
+
+    /// Invalidate all discover lists (use after settings change or manual refresh)
+    func invalidateDiscoverCache() async {
+        await cache.invalidatePattern("trending")
+        await cache.invalidatePattern("popular")
+        await cache.invalidatePattern("discover")
+        await cache.invalidatePattern("now_playing")
+        await cache.invalidatePattern("upcoming")
+        await cache.invalidatePattern("on_the_air")
+        await cache.invalidatePattern("airing_today")
+        await cache.invalidatePattern("top_rated")
+    }
+
+    /// Clear all cached data
+    func clearAllCache() async {
+        await cache.invalidateAll()
     }
 }
 
