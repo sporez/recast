@@ -66,7 +66,10 @@ class DiscoverViewModel: ObservableObject {
     /// Load discover data
     /// - Parameter bypassCache: If true, fetches fresh data from API (use for pull-to-refresh)
     func loadData(bypassCache: Bool = false) async {
-        isLoading = true
+        // Only show loading spinner if we don't have cached sections
+        if sections.isEmpty {
+            isLoading = true
+        }
         errorMessage = nil
 
         let settings = DiscoverSettings.load()

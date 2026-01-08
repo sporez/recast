@@ -208,8 +208,15 @@ actor TMDBService {
         }
 
         // Check cache first (unless bypassed)
-        if !bypassCache, let cached: T = await cache.get(endpoint) {
-            return cached
+        if !bypassCache {
+            let cacheStart = Date()
+            if let cached: T = await cache.get(endpoint) {
+                let cacheTime = Date().timeIntervalSince(cacheStart)
+                print("✅ Cache HIT for \(endpoint.path) in \(Int(cacheTime * 1000))ms")
+                return cached
+            }
+            let cacheTime = Date().timeIntervalSince(cacheStart)
+            print("❌ Cache MISS for \(endpoint.path) (checked in \(Int(cacheTime * 1000))ms)")
         }
 
         let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
