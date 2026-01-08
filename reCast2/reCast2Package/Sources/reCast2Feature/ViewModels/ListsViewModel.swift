@@ -1,11 +1,15 @@
 import SwiftUI
 import Combine
 
+struct ListSection: Identifiable, Sendable {
+    let id = UUID()
+    let type: ListType
+    let items: [TMDBListItem]
+}
+
 @MainActor
 class ListsViewModel: ObservableObject {
-    @Published var favorites: [TMDBListItem] = []
-    @Published var watchlist: [TMDBListItem] = []
-    @Published var customLists: [(list: TMDBList, items: [TMDBListItem])] = []
+    @Published var allLists: [ListSection] = []
     @Published var isLoading = false
     @Published var error: String?
     
@@ -18,8 +22,18 @@ class ListsViewModel: ObservableObject {
         error = nil
         let userId = user.id
         
+        enum FetchResult: Sendable {
+            case favorites([TMDBListItem])
+            case watchlist([TMDBListItem])
+            case custom([(list: TMDBList, items: [TMDBListItem])])
+        }
+        
+        var loadedFavorites: [TMDBListItem] = []
+        var loadedWatchlist: [TMDBListItem] = []
+        var loadedCustomLists: [(list: TMDBList, items: [TMDBListItem])] = []
+        
         // Use a task group or individual try-awaits to ensure one failure doesn't kill the whole view
-        await withTaskGroup(of: Void.self) { group in
+        await withTaskGroup(of: FetchResult?.self) { group in
             // 1. Favorites
             group.addTask {
                 do {
@@ -28,10 +42,10 @@ class ListsViewModel: ObservableObject {
                     let combined = (movies.results.map { TMDBListItem(id: $0.id, mediaType: "movie", title: $0.title, name: nil, posterPath: $0.posterPath, backdropPath: $0.backdropPath, voteAverage: $0.voteAverage, overview: $0.overview, releaseDate: $0.releaseDate, firstAirDate: nil) } +
                                     tv.results.map { TMDBListItem(id: $0.id, mediaType: "tv", title: nil, name: $0.name, posterPath: $0.posterPath, backdropPath: $0.backdropPath, voteAverage: $0.voteAverage, overview: $0.overview, releaseDate: nil, firstAirDate: $0.firstAirDate) })
                                     .sorted(by: { $0.id > $1.id })
-                    
-                    await MainActor.run { self.favorites = combined }
+                    return .favorites(combined)
                 } catch {
                     print("ListsViewModel: Favorites fetch failed: \(error)")
+                    return nil
                 }
             }
             
@@ -43,10 +57,10 @@ class ListsViewModel: ObservableObject {
                     let combined = (movies.results.map { TMDBListItem(id: $0.id, mediaType: "movie", title: $0.title, name: nil, posterPath: $0.posterPath, backdropPath: $0.backdropPath, voteAverage: $0.voteAverage, overview: $0.overview, releaseDate: $0.releaseDate, firstAirDate: nil) } +
                                     tv.results.map { TMDBListItem(id: $0.id, mediaType: "tv", title: nil, name: $0.name, posterPath: $0.posterPath, backdropPath: $0.backdropPath, voteAverage: $0.voteAverage, overview: $0.overview, releaseDate: nil, firstAirDate: $0.firstAirDate) })
                                     .sorted(by: { $0.id > $1.id })
-                    
-                    await MainActor.run { self.watchlist = combined }
+                    return .watchlist(combined)
                 } catch {
                     print("ListsViewModel: Watchlist fetch failed: \(error)")
+                    return nil
                 }
             }
             
@@ -68,14 +82,67 @@ class ListsViewModel: ObservableObject {
                             results.append((list: mappedList, items: []))
                         }
                     }
-                    
-                    await MainActor.run { self.customLists = results }
+                    return .custom(results)
                 } catch {
                     print("ListsViewModel: v3 Custom Lists fetch failed: \(error)")
+                    return nil
+                }
+            }
+            
+            for await result in group {
+                guard let result else { continue }
+                switch result {
+                case .favorites(let items):
+                    loadedFavorites = items
+                case .watchlist(let items):
+                    loadedWatchlist = items
+                case .custom(let listPairs):
+                    loadedCustomLists = listPairs
                 }
             }
         }
         
+        var sections: [ListSection] = []
+        if !loadedFavorites.isEmpty {
+            sections.append(ListSection(type: .favorites, items: loadedFavorites))
+        }
+        if !loadedWatchlist.isEmpty {
+            sections.append(ListSection(type: .watchlist, items: loadedWatchlist))
+        }
+        for pair in loadedCustomLists {
+            if !pair.items.isEmpty {
+                sections.append(ListSection(type: .custom(pair.list), items: pair.items))
+            }
+        }
+        
+        // Apply saved order
+        let savedOrder = UserDefaults.standard.stringArray(forKey: "ListsViewOrder") ?? []
+        if !savedOrder.isEmpty {
+            var orderedSections: [ListSection] = []
+            var remainingSections = sections
+            
+            for id in savedOrder {
+                if let index = remainingSections.firstIndex(where: { $0.type.id == id }) {
+                    orderedSections.append(remainingSections[index])
+                    remainingSections.remove(at: index)
+                }
+            }
+            
+            // Append any new/remaining sections
+            orderedSections.append(contentsOf: remainingSections)
+            sections = orderedSections
+        }
+        
+        self.allLists = sections
         isLoading = false
+    }
+    
+    func reorder(from source: IndexSet, to destination: Int) {
+        var newLists = allLists
+        newLists.move(fromOffsets: source, toOffset: destination)
+        allLists = newLists
+        
+        let orderIds = newLists.map { $0.type.id }
+        UserDefaults.standard.set(orderIds, forKey: "ListsViewOrder")
     }
 }

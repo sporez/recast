@@ -1,6 +1,6 @@
 import Foundation
 
-public struct TMDBList: Codable, Identifiable, Sendable {
+public struct TMDBList: Codable, Identifiable, Sendable, Equatable, Hashable {
     public let id: Int
     public let name: String
     public let description: String
@@ -64,6 +64,28 @@ public struct TMDBList: Codable, Identifiable, Sendable {
         self.averageRating = averageRating
         self.runtime = runtime
         self.isPublic = isPublic
+    }
+}
+
+public enum ListType: Identifiable, Equatable, Hashable, Sendable {
+    case favorites
+    case watchlist
+    case custom(TMDBList)
+
+    public var id: String {
+        switch self {
+        case .favorites: return "favorites"
+        case .watchlist: return "watchlist"
+        case .custom(let list): return String(list.id)
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .favorites: return "Favorites"
+        case .watchlist: return "Watch Later"
+        case .custom(let list): return list.name
+        }
     }
 }
 

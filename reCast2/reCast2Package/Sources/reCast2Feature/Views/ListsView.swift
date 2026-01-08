@@ -42,27 +42,23 @@ struct ListsView: View {
                 } else {
                     ScrollView {
                         VStack(spacing: isCompactMode ? 16 : 24) {
-                            // Favorites Carousel
-                            if !viewModel.favorites.isEmpty {
-                                SimpleMediaSection(title: "Favorites", items: viewModel.favorites, isCompact: isCompactMode, destination: AccountListsView(listType: .favorites))
-                            }
-
-                            // Watchlist Carousel
-                            if !viewModel.watchlist.isEmpty {
-                                SimpleMediaSection(title: "Watch Later", items: viewModel.watchlist, isCompact: isCompactMode, destination: AccountListsView(listType: .watchlist))
-                            }
-
-                            // Custom Lists Carousels
-                            ForEach(viewModel.customLists, id: \.list.id) { pair in
-                                if !pair.items.isEmpty {
-                                    SimpleMediaSection(title: pair.list.name, items: pair.items, isCompact: isCompactMode, destination: ListDetailView(listId: pair.list.id, title: pair.list.name))
+                            ForEach(viewModel.allLists) { section in
+                                Group {
+                                    switch section.type {
+                                    case .favorites:
+                                        SimpleMediaSection(title: section.type.title, items: section.items, isCompact: isCompactMode, destination: AccountListsView(listType: .favorites))
+                                    case .watchlist:
+                                        SimpleMediaSection(title: section.type.title, items: section.items, isCompact: isCompactMode, destination: AccountListsView(listType: .watchlist))
+                                    case .custom(let list):
+                                        SimpleMediaSection(title: section.type.title, items: section.items, isCompact: isCompactMode, destination: ListDetailView(listId: list.id, title: list.name))
+                                    }
                                 }
                             }
 
-                            if viewModel.isLoading && viewModel.favorites.isEmpty && viewModel.watchlist.isEmpty {
+                            if viewModel.isLoading && viewModel.allLists.isEmpty {
                                 ProgressView()
                                     .padding(.top, 40)
-                            } else if !viewModel.isLoading && viewModel.favorites.isEmpty && viewModel.watchlist.isEmpty && viewModel.customLists.isEmpty {
+                            } else if !viewModel.isLoading && viewModel.allLists.isEmpty {
                                 ContentUnavailableView("No Items", systemImage: "tray", description: Text("Items you favorite or add to lists will appear here."))
                                     .padding(.top, 40)
                             }

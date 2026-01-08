@@ -108,22 +108,12 @@ class DiscoverViewModel: ObservableObject {
             return results
         }
 
-        // Sort results: standard lists first (in order), then custom lists (in order)
+        // Sort results according to unified orderedListIds
         var sortedSections: [DiscoverSection] = []
 
-        // Add standard lists in settings order
-        for listDef in enabledLists {
-            if let section = fetchedSections.first(where: { $0.id == listDef.id }) {
+        for listId in settings.orderedListIds {
+            if let section = fetchedSections.first(where: { $0.id == listId }) {
                 sortedSections.append(section)
-            }
-        }
-
-        // Add custom lists in settings order
-        for customListId in settings.customListIds {
-            if settings.enabledCustomListIds.contains(customListId) {
-                if let section = fetchedSections.first(where: { $0.id == "custom-\(customListId)" }) {
-                    sortedSections.append(section)
-                }
             }
         }
 

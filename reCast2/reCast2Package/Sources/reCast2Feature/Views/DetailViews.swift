@@ -673,72 +673,83 @@ struct SettingsView: View {
                     Text("Display Options")
                 }
 
-                Section {
-                    ForEach(discoverSettings.allListsOrdered()) { list in
-                        DiscoverListRow(
-                            list: list,
-                            isEnabled: discoverSettings.isEnabled(list.id),
-                            dateRange: discoverSettings.dateRange(for: list.id),
-                            onToggle: {
-                                discoverSettings.toggle(list.id)
-                                discoverSettings.save()
-                            },
-                            onDateRangeChange: { newRange in
-                                discoverSettings.setDateRange(newRange, for: list.id)
-                                discoverSettings.save()
-                            }
-                        )
-                    }
-                    .onMove { from, to in
-                        discoverSettings.move(fromOffsets: from, toOffset: to)
-                        discoverSettings.save()
-                    }
-                } header: {
-                    Text("Discover Lists")
-                } footer: {
-                    Text("Toggle lists on/off, drag to reorder, and tap the calendar icon to adjust date ranges.")
-                }
-                .environment(\.editMode, .constant(.active))
+                                Section {
 
-                // Custom Lists Section (only if authenticated with v4)
-                if authManager.v4AccountId != nil {
-                    Section {
-                        if isLoadingCustomLists {
-                            HStack {
-                                Spacer()
-                                ProgressView()
-                                Spacer()
-                            }
-                        } else if customLists.isEmpty {
-                            Text("No custom lists")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(customLists) { list in
-                                CustomListRow(
-                                    list: list,
-                                    isEnabled: discoverSettings.isCustomListEnabled(list.id),
-                                    onToggle: {
-                                        discoverSettings.toggleCustomList(list.id)
-                                        discoverSettings.save()
+                                    ForEach(discoverSettings.allItemsOrdered(customLists: customLists)) { item in
+
+                                        switch item {
+
+                                        case .standard(let def):
+
+                                            DiscoverListRow(
+
+                                                list: def,
+
+                                                isEnabled: discoverSettings.isEnabled(def.id),
+
+                                                dateRange: discoverSettings.dateRange(for: def.id),
+
+                                                onToggle: {
+
+                                                    discoverSettings.toggle(def.id)
+
+                                                    discoverSettings.save()
+
+                                                },
+
+                                                onDateRangeChange: { newRange in
+
+                                                    discoverSettings.setDateRange(newRange, for: def.id)
+
+                                                    discoverSettings.save()
+
+                                                }
+
+                                            )
+
+                                        case .custom(let list):
+
+                                            CustomListRow(
+
+                                                list: list,
+
+                                                isEnabled: discoverSettings.isCustomListEnabled(list.id),
+
+                                                onToggle: {
+
+                                                    discoverSettings.toggleCustomList(list.id)
+
+                                                    discoverSettings.save()
+
+                                                }
+
+                                            )
+
+                                        }
+
                                     }
-                                )
-                            }
-                            .onMove { from, to in
-                                // Reorder custom lists
-                                var reorderedLists = customLists
-                                reorderedLists.move(fromOffsets: from, toOffset: to)
-                                customLists = reorderedLists
-                                discoverSettings.customListIds = reorderedLists.map { $0.id }
-                                discoverSettings.save()
-                            }
-                        }
-                    } header: {
-                        Text("My Custom Lists")
-                    } footer: {
-                        Text("Your TMDB custom lists. Enable them to show on the Discover page.")
-                    }
-                    .environment(\.editMode, .constant(.active))
-                }
+
+                                    .onMove { from, to in
+
+                                        discoverSettings.move(fromOffsets: from, toOffset: to)
+
+                                        discoverSettings.save()
+
+                                    }
+
+                                } header: {
+
+                                    Text("Lists")
+
+                                } footer: {
+
+                                    Text("Toggle lists on/off, drag to reorder, and tap the calendar icon to adjust date ranges.")
+
+                                }
+
+                                .environment(\.editMode, .constant(.active))
+
+                
             }
             .navigationTitle("Settings")
             .toolbar {
@@ -803,6 +814,9 @@ struct CustomListRow: View {
             }
 
             Spacer()
+
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(.secondary)
         }
     }
 }
