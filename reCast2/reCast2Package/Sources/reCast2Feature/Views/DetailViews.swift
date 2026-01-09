@@ -647,6 +647,7 @@ struct SettingsView: View {
     @State private var cacheSize: (memory: Int, disk: Int) = (0, 0)
     @State private var cacheStats = CacheService.CacheStats()
     @State private var showClearCacheAlert = false
+    @State private var reorderTrigger = 0
 
     var body: some View {
         NavigationStack {
@@ -833,12 +834,11 @@ struct SettingsView: View {
                                     }
 
                                     .onMove { from, to in
-
                                         discoverSettings.move(fromOffsets: from, toOffset: to)
-
                                         discoverSettings.save()
-
+                                        reorderTrigger += 1
                                     }
+                                    .sensoryFeedback(.impact(weight: .medium), trigger: reorderTrigger)
 
                                 } header: {
 

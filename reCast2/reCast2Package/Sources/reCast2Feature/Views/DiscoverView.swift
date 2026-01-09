@@ -64,16 +64,8 @@ struct DiscoverView: View {
                     Button {
                         showingAccount = true
                     } label: {
-                        if authManager.isAuthenticated, let url = authManager.currentUser?.avatarUrl {
-                            AsyncImage(url: url) { image in
-                                image.resizable()
-                            } placeholder: {
-                                Image(systemName: "person.crop.circle")
-                            }
-                            .frame(width: 24, height: 24)
-                            .clipShape(Circle())
-                        } else if authManager.isAuthenticated {
-                            Image(systemName: "person.crop.circle")
+                        if authManager.isAuthenticated {
+                            Image(systemName: "person.crop.circle.fill")
                                 .foregroundStyle(.primary)
                         } else {
                             Image(systemName: "person.crop.circle.badge.plus")

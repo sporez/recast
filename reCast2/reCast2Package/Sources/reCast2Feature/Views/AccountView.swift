@@ -17,29 +17,45 @@ struct AccountView: View {
                 if authManager.isAuthenticated {
                     // User Profile Section
                     Section {
-                        HStack(spacing: 16) {
-                            AsyncImage(url: authManager.currentUser?.avatarUrl) { image in
-                                image
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fill)
-                            } placeholder: {
-                                Image(systemName: "person.crop.circle.fill")
-                                    .resizable()
-                                    .foregroundStyle(.gray)
+                        VStack(spacing: 12) {
+                            // Avatar
+                            AsyncImage(url: authManager.currentUser?.avatarUrl) { phase in
+                                if let image = phase.image {
+                                    image
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 100, height: 100)
+                                        .clipShape(Circle())
+                                } else {
+                                    Image(systemName: "person.crop.circle.fill")
+                                        .resizable()
+                                        .scaledToFit()
+                                        .foregroundStyle(.gray)
+                                        .frame(width: 100, height: 100)
+                                }
                             }
-                            .frame(width: 60, height: 60)
-                            .clipShape(Circle())
 
-                            VStack(alignment: .leading) {
-                                Text(authManager.currentUser?.name ?? "User")
-                                    .font(.headline)
-                                Text(authManager.currentUser?.username ?? "")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                            // Name and username
+                            VStack(spacing: 4) {
+                                if let name = authManager.currentUser?.name, !name.isEmpty, name != authManager.currentUser?.username {
+                                    Text(name)
+                                        .font(.largeTitle)
+                                        .fontWeight(.bold)
+                                    Text("@\(authManager.currentUser?.username ?? "")")
+                                        .font(.body)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text("@\(authManager.currentUser?.username ?? "")")
+                                        .font(.largeTitle)
+                                        .fontWeight(.bold)
+                                }
                             }
                         }
-                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 20)
+                        .padding(.bottom, 8)
                     }
+                    .listRowBackground(Color.clear)
 
                     // Custom Lists Section
                     Section {
@@ -170,7 +186,7 @@ struct AccountView: View {
                 }
             }
             .navigationTitle("Account")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") {
