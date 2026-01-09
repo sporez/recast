@@ -8,6 +8,7 @@ struct CacheConfiguration: Codable, Sendable {
     var discoverTTL: TimeInterval = 7200 // 2 hours
     var detailsTTL: TimeInterval = 86400 // 24 hours
     var searchTTL: TimeInterval = 900 // 15 minutes
+    var userTTL: TimeInterval = 300 // 5 minutes
 
     var maxMemoryCacheSize: Int = 50 * 1024 * 1024 // 50MB
     var maxDiskCacheSize: Int = 200 * 1024 * 1024 // 200MB
@@ -54,13 +55,15 @@ struct CacheConfiguration: Codable, Sendable {
             return detailsTTL
         case .search:
             return searchTTL
-        // Never cache user-specific data
+        // User-specific data
         case .accountFavoriteMovies, .accountFavoriteTV, .accountWatchlistMovies, .accountWatchlistTV,
-             .accountLists, .v3AddToList, .markFavorite, .addToWatchlist,
+             .accountLists, .v4AccountLists, .v4ListDetails, .v3ListDetails, .v4Favorites, .v4Watchlist:
+            return userTTL
+        // Actions/Updates (Never cache)
+        case .v3AddToList, .markFavorite, .addToWatchlist,
              .rateMovie, .rateTV, .accountStatesMovie, .accountStatesTV,
-             .v4AccountLists, .v4ListDetails, .v3ListDetails, .v4Favorites, .v4Watchlist,
              .v4UpdateItems, .v4RemoveItems, .v4ListItemStatus, .v4CreateList, .v4DeleteList:
-            return 0 // No caching for user data
+            return 0
         }
     }
 }

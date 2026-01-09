@@ -66,7 +66,7 @@ struct ListsView: View {
                         .padding(.vertical)
                     }
                     .refreshable {
-                        await viewModel.load()
+                        await viewModel.load(forceRefresh: true)
                     }
                 }
             }

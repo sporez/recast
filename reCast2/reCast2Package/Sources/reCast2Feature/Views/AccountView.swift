@@ -210,10 +210,9 @@ struct AccountView: View {
                 }
                 .presentationDetents([.medium])
             }
-            .confirmationDialog(
+            .alert(
                 "Delete \(listToDelete?.name ?? "list")?",
-                isPresented: $showDeleteConfirmation,
-                titleVisibility: .visible
+                isPresented: $showDeleteConfirmation
             ) {
                 Button("Delete", role: .destructive) {
                     if let list = listToDelete {
@@ -263,6 +262,7 @@ struct AccountView: View {
     private func performDelete(_ list: TMDBList) async {
         do {
             let _: StatusResponse = try await TMDBService.shared.delete(endpoint: .v4DeleteList(listId: list.id))
+            await TMDBService.shared.invalidateUserCache()
             customLists.removeAll { $0.id == list.id }
         } catch {
             print("Failed to delete list: \(error)")
@@ -410,6 +410,7 @@ struct CreateListSheet: View {
                     runtime: nil,
                     isPublic: isPublic
                 )
+                await TMDBService.shared.invalidateUserCache()
                 onCreated(newList)
                 dismiss()
             } else {

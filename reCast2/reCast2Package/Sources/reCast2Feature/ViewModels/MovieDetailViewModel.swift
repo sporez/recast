@@ -164,6 +164,7 @@ class MovieDetailViewModel: ObservableObject {
                 endpoint: .markFavorite(accountId: user.id, sessionId: sessionId),
                 body: FavoriteRequest(mediaType: "movie", mediaId: id, favorite: newValue)
             )
+            await TMDBService.shared.invalidateUserCache()
             successMessage = newValue ? "Added to Favorites" : "Removed from Favorites"
         } catch {
             isFavorite = !newValue
@@ -180,6 +181,7 @@ class MovieDetailViewModel: ObservableObject {
                 endpoint: .addToWatchlist(accountId: user.id, sessionId: sessionId),
                 body: WatchlistRequest(mediaType: "movie", mediaId: id, watchlist: newValue)
             )
+            await TMDBService.shared.invalidateUserCache()
             successMessage = newValue ? "Added to Watch Later" : "Removed from Watch Later"
         } catch {
             isWatchlist = !newValue
@@ -194,6 +196,7 @@ class MovieDetailViewModel: ObservableObject {
                 body: V4UpdateItemsRequest(items: [V4ListItemRequest(mediaType: "movie", mediaId: id)])
             )
             print("Successfully added movie to list \(list.name)")
+            await TMDBService.shared.invalidateUserCache()
             listsContainingItem.insert(list.id)
             successMessage = "Added to \(list.name)"
         } catch {
@@ -209,6 +212,7 @@ class MovieDetailViewModel: ObservableObject {
                 body: V4UpdateItemsRequest(items: [V4ListItemRequest(mediaType: "movie", mediaId: id)])
             )
             print("Successfully removed movie from list \(list.name)")
+            await TMDBService.shared.invalidateUserCache()
             listsContainingItem.remove(list.id)
             successMessage = "Removed from \(list.name)"
         } catch {

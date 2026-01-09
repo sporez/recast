@@ -764,6 +764,14 @@ struct SettingsView: View {
                                     set: { cacheConfig.searchTTL = $0; saveCacheConfig() }
                                 )
                             )
+
+                            TimeIntervalPicker(
+                                title: "User Lists",
+                                value: Binding(
+                                    get: { cacheConfig.userTTL },
+                                    set: { cacheConfig.userTTL = $0; saveCacheConfig() }
+                                )
+                            )
                         }
 
                         Button(role: .destructive) {

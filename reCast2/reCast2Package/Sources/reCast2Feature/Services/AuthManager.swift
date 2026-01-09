@@ -34,12 +34,8 @@ public struct TMDBUser: Codable, Identifiable {
 public class AuthManager: NSObject, ObservableObject {
     public static let shared = AuthManager()
     
-    // Placeholder API Key - In production, this should be securely stored or fetched
-    private let HARDCODED_API_KEY = "f7e91409f9273933c0667e54f9a56216"
-    
     private var apiKey: String {
-        let configKey = TMDBConfig.apiKey
-        return configKey.isEmpty ? HARDCODED_API_KEY : configKey
+        TMDBConfig.apiKey
     }
     
     @Published public var isAuthenticated: Bool = false
