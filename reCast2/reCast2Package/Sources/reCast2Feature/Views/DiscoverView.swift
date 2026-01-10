@@ -117,7 +117,18 @@ struct DiscoverView: View {
             }
         }
         .task {
+            // Auto-prompt for setup if keys are missing
+            if TMDBConfig.apiKey.isEmpty {
+                showingAccount = true
+            }
             await viewModel.loadData()
+        }
+        .onChange(of: showingAccount) { _, isPresented in
+            if !isPresented {
+                Task {
+                    await viewModel.loadData(bypassCache: true)
+                }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .discoverSettingsChanged)) { _ in
             Task {

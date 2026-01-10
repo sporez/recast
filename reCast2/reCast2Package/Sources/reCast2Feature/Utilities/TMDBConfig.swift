@@ -24,7 +24,28 @@ struct TMDBConfig {
         }
     }
     
-    static let imageBaseURL = "https://image.tmdb.org/t/p/"
+    private static let baseURLStorageKey = "tmdb_api_base_url"
+    static var apiBaseURL: String {
+        get {
+            UserDefaults.standard.string(forKey: baseURLStorageKey) ?? "https://api.themoviedb.org"
+        }
+        set {
+            // Ensure no trailing slash
+            let url = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            let finalUrl = url.hasSuffix("/") ? String(url.dropLast()) : url
+            UserDefaults.standard.set(finalUrl, forKey: baseURLStorageKey)
+        }
+    }
+    
+    static var imageBaseURL: String {
+        let base = apiBaseURL
+        if base.contains("themoviedb.org") {
+            return "https://image.tmdb.org/t/p/"
+        } else {
+            // For custom proxies, assume they handle images at /t/p/
+            return "\(base)/t/p/"
+        }
+    }
     
     // Helper to get image URL with size
     static func imageURL(path: String?, size: ImageSize = .w500) -> URL? {

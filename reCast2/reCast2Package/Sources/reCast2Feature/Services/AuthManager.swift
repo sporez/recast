@@ -245,6 +245,13 @@ public class AuthManager: NSObject, ObservableObject {
             if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
                 print("Fetch user error: Status \(httpResponse.statusCode)")
                 if let str = String(data: data, encoding: .utf8) { print("Body: \(str)") }
+                
+                // If unauthorized, the session is likely invalid
+                if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
+                    await MainActor.run {
+                        self.logout()
+                    }
+                }
                 return
             }
             

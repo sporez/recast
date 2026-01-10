@@ -14,7 +14,29 @@ struct AccountView: View {
     var body: some View {
         NavigationStack {
             List {
-                if authManager.isAuthenticated {
+                if apiKey.isEmpty {
+                    // Onboarding / Setup Section
+                    Section {
+                        VStack(spacing: 20) {
+                            Image(systemName: "key.fill")
+                                .font(.system(size: 60))
+                                .foregroundStyle(.blue)
+                                .padding(.top, 20)
+
+                            Text("Setup Required")
+                                .font(.title2)
+                                .fontWeight(.bold)
+
+                            Text("To start using the app, please enter your TMDB API Key (v3) below. You can find this in your Account Settings on the TMDB website.\n\nv4 Access Token is required for custom user lists.")
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, 20)
+                    }
+                    .listRowBackground(Color.clear)
+                } else if authManager.isAuthenticated {
                     // User Profile Section
                     Section {
                         VStack(spacing: 12) {
@@ -58,53 +80,49 @@ struct AccountView: View {
                     .listRowBackground(Color.clear)
 
                     // Custom Lists Section
-                    Section {
-                        if isLoadingLists {
-                            HStack {
-                                Spacer()
-                                ProgressView()
-                                Spacer()
-                            }
-                        } else if customLists.isEmpty {
-                            Text("No custom lists yet")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ForEach(customLists) { list in
-                                NavigationLink {
-                                    ListDetailView(listId: list.id, title: list.name)
-                                } label: {
-                                    HStack {
-                                        Image(systemName: "list.bullet")
-                                            .foregroundStyle(.blue)
-                                        VStack(alignment: .leading) {
-                                            Text(list.name)
-                                            Text("\(list.itemCount) items")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
+                    if authManager.hasV4WriteAccess {
+                        Section {
+                            if isLoadingLists {
+                                HStack {
+                                    Spacer()
+                                    ProgressView()
+                                    Spacer()
+                                }
+                            } else if customLists.isEmpty {
+                                Text("No custom lists yet")
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ForEach(customLists) { list in
+                                    NavigationLink {
+                                        ListDetailView(listId: list.id, title: list.name)
+                                    } label: {
+                                        HStack {
+                                            Image(systemName: "list.bullet")
+                                                .foregroundStyle(.blue)
+                                            VStack(alignment: .leading) {
+                                                Text(list.name)
+                                                Text("\(list.itemCount) items")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
                                     }
                                 }
+                                .onDelete(perform: deleteList)
                             }
-                            .onDelete(perform: deleteList)
-                        }
 
-                        if authManager.hasV4WriteAccess {
                             Button {
                                 showCreateListSheet = true
                             } label: {
                                 Label("Create New List", systemImage: "plus.circle")
                             }
-                        }
-                    } header: {
-                        Text("My Lists")
-                    } footer: {
-                        if !authManager.hasV4WriteAccess {
-                            Text("Authorize below to create and manage custom lists.")
+                        } header: {
+                            Text("My Lists")
                         }
                     }
 
-                    // Authorization Section (only show if not authorized)
-                    if !authManager.hasV4WriteAccess {
+                    // Authorization Section (only show if not authorized but v4 token is present)
+                    if !authManager.hasV4WriteAccess && !v4Token.isEmpty {
                         Section {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text("Enable Custom Lists")
@@ -192,8 +210,10 @@ struct AccountView: View {
                     Button("Done") {
                         dismiss()
                     }
+                    .disabled(apiKey.isEmpty)
                 }
             }
+            .interactiveDismissDisabled(apiKey.isEmpty)
             .navigationDestination(for: MediaDestination.self) { destination in
                 switch destination {
                 case .movie(let id):
@@ -230,6 +250,13 @@ struct AccountView: View {
             }
             .refreshable {
                 await loadCustomLists()
+            }
+            .onChange(of: authManager.hasV4WriteAccess) { _, hasAccess in
+                if hasAccess {
+                    Task {
+                        await loadCustomLists()
+                    }
+                }
             }
         }
     }

@@ -189,7 +189,7 @@ enum TMDBVersion {
 
 actor TMDBService {
     static let shared = TMDBService()
-    private let baseURL = "https://api.themoviedb.org"
+    private var baseURL: String { TMDBConfig.apiBaseURL }
     private let decoder: JSONDecoder
     private let cache = CacheService.shared
 

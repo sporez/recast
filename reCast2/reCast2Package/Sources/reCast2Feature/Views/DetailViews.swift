@@ -648,6 +648,7 @@ struct SettingsView: View {
     @State private var cacheStats = CacheService.CacheStats()
     @State private var showClearCacheAlert = false
     @State private var reorderTrigger = 0
+    @State private var apiBaseURL: String = TMDBConfig.apiBaseURL
 
     var body: some View {
         NavigationStack {
@@ -781,6 +782,19 @@ struct SettingsView: View {
                                 Image(systemName: "trash")
                                 Text("Clear All Cache")
                             }
+                        }
+
+                        HStack {
+                            Text("API Endpoint")
+                            Spacer()
+                            TextField("https://api.themoviedb.org", text: $apiBaseURL)
+                                .multilineTextAlignment(.trailing)
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                                .foregroundStyle(.secondary)
+                                .onChange(of: apiBaseURL) { _, newValue in
+                                    TMDBConfig.apiBaseURL = newValue
+                                }
                         }
                     }
                 }
