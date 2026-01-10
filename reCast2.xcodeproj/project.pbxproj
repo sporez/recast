@@ -8,8 +8,10 @@
 
 /* Begin PBXFileReference section */
 		28071B642F0DF8BE0080C52A /* reCast2.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = reCast2.xcodeproj; sourceTree = "<group>"; };
+		282DF5212F10A1C000A0D8D8 /* reCast2.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = reCast2.xcodeproj; sourceTree = "<group>"; };
 		2857DCB92F08A05100465C6F /* reCast2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = reCast2.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2857DD312F09F67B00465C6F /* reCast2.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = reCast2.xcodeproj; sourceTree = "<group>"; };
+		28AB6D822F1097B000601A7B /* reCast2.xcodeproj */ = {isa = PBXFileReference; lastKnownFileType = "wrapper.pb-project"; path = reCast2.xcodeproj; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -51,6 +53,13 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		282DF5252F10A1C000A0D8D8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
 		2857DCB02F08A05100465C6F = {
 			isa = PBXGroup;
 			children = (
@@ -68,6 +77,13 @@
 			sourceTree = "<group>";
 		};
 		2857DD342F09F67B00465C6F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		28AB6D862F1097B000601A7B /* Products */ = {
 			isa = PBXGroup;
 			children = (
 			);
@@ -130,6 +146,14 @@
 				{
 					ProductGroup = 2857DD342F09F67B00465C6F /* Products */;
 					ProjectRef = 2857DD312F09F67B00465C6F /* reCast2.xcodeproj */;
+				},
+				{
+					ProductGroup = 282DF5252F10A1C000A0D8D8 /* Products */;
+					ProjectRef = 282DF5212F10A1C000A0D8D8 /* reCast2.xcodeproj */;
+				},
+				{
+					ProductGroup = 28AB6D862F1097B000601A7B /* Products */;
+					ProjectRef = 28AB6D822F1097B000601A7B /* reCast2.xcodeproj */;
 				},
 				{
 					ProductGroup = 28071B682F0DF8BE0080C52A /* Products */;
@@ -290,12 +314,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = BJNL8CJWW6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = reCast2/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = reCast;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -306,7 +332,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.sporez.reCast2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sporez.reCast2.iconfix;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -323,12 +349,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = BJNL8CJWW6;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = reCast2/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = reCast;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -339,7 +367,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.sporez.reCast2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sporez.reCast2.iconfix;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
