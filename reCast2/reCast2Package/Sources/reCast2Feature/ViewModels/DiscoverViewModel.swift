@@ -284,21 +284,33 @@ class DiscoverViewModel: ObservableObject {
         case "discoverMoviesRecent":
             let dateRange = settings.dateRange(for: listId) ?? .past30Days
             let range = dateRange.dateRange
-            return .discoverMovies(releaseDateGte: range.gte, releaseDateLte: range.lte, sortBy: "primary_release_date.desc", voteCountGte: 50)
+            return .discoverMovies(releaseDateGte: range.gte, releaseDateLte: range.lte, sortBy: "primary_release_date.desc", voteCountGte: 50, popularityGte: nil)
         case "discoverMoviesUpcoming":
             let dateRange = settings.dateRange(for: listId) ?? .next30Days
             let range = dateRange.dateRange
             // Upcoming movies won't have votes yet, so no vote filter
-            return .discoverMovies(releaseDateGte: range.gte, releaseDateLte: range.lte, sortBy: "primary_release_date.asc", voteCountGte: nil)
+            return .discoverMovies(
+                releaseDateGte: range.gte, 
+                releaseDateLte: range.lte, 
+                sortBy: "popularity.desc", // Sort by popularity for better discovery
+                voteCountGte: nil,
+                popularityGte: settings.upcomingPopularityThreshold
+            )
         case "discoverTVRecent":
             let dateRange = settings.dateRange(for: listId) ?? .past30Days
             let range = dateRange.dateRange
-            return .discoverTV(airDateGte: range.gte, airDateLte: range.lte, sortBy: "first_air_date.desc", voteCountGte: 20)
+            return .discoverTV(airDateGte: range.gte, airDateLte: range.lte, sortBy: "first_air_date.desc", voteCountGte: 20, popularityGte: nil)
         case "discoverTVUpcoming":
             let dateRange = settings.dateRange(for: listId) ?? .next30Days
             let range = dateRange.dateRange
             // Upcoming shows won't have votes yet, so no vote filter
-            return .discoverTV(airDateGte: range.gte, airDateLte: range.lte, sortBy: "first_air_date.asc", voteCountGte: nil)
+            return .discoverTV(
+                airDateGte: range.gte, 
+                airDateLte: range.lte, 
+                sortBy: "popularity.desc", // Sort by popularity for better discovery
+                voteCountGte: nil,
+                popularityGte: settings.upcomingPopularityThreshold
+            )
         case "accountFavorites", "accountWatchlist":
             // These are handled by fetchMixedSection
             return nil

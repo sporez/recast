@@ -1,5 +1,12 @@
 import SwiftUI
 
+// Define navigation destinations for ListsView
+enum ListsNavigationDestination: Hashable {
+    case favorites
+    case watchlist
+    case customList(id: Int, title: String)
+}
+
 struct ListsView: View {
     @StateObject private var viewModel = ListsViewModel()
     @ObservedObject private var authManager = AuthManager.shared
@@ -46,11 +53,26 @@ struct ListsView: View {
                                 Group {
                                     switch section.type {
                                     case .favorites:
-                                        SimpleMediaSection(title: section.type.title, items: section.items, isCompact: isCompactMode, destination: AccountListsView(listType: .favorites))
+                                        SimpleMediaSection(
+                                            title: section.type.title,
+                                            items: section.items,
+                                            isCompact: isCompactMode,
+                                            destination: ListsNavigationDestination.favorites
+                                        )
                                     case .watchlist:
-                                        SimpleMediaSection(title: section.type.title, items: section.items, isCompact: isCompactMode, destination: AccountListsView(listType: .watchlist))
+                                        SimpleMediaSection(
+                                            title: section.type.title,
+                                            items: section.items,
+                                            isCompact: isCompactMode,
+                                            destination: ListsNavigationDestination.watchlist
+                                        )
                                     case .custom(let list):
-                                        SimpleMediaSection(title: section.type.title, items: section.items, isCompact: isCompactMode, destination: ListDetailView(listId: list.id, title: list.name))
+                                        SimpleMediaSection(
+                                            title: section.type.title,
+                                            items: section.items,
+                                            isCompact: isCompactMode,
+                                            destination: ListsNavigationDestination.customList(id: list.id, title: list.name)
+                                        )
                                     }
                                 }
                             }
@@ -76,26 +98,41 @@ struct ListsView: View {
                     await viewModel.load()
                 }
             }
+            // Handle Media Items (Movies/TV/People)
+            .navigationDestination(for: MediaDestination.self) { destination in
+                switch destination {
+                case .movie(let id):
+                    MovieDetailView(id: id)
+                case .tv(let id):
+                    TVDetailView(id: id)
+                case .person(let id):
+                    PersonDetailView(id: id)
+                }
+            }
+            // Handle Lists (Favorites/Watchlist/Custom)
+            .navigationDestination(for: ListsNavigationDestination.self) { destination in
+                switch destination {
+                case .favorites:
+                    AccountListsView(listType: .favorites)
+                case .watchlist:
+                    AccountListsView(listType: .watchlist)
+                case .customList(let id, let title):
+                    ListDetailView(listId: id, title: title)
+                }
+            }
         }
     }
 }
 
-struct SimpleMediaSection: View {
+struct SimpleMediaSection<D: Hashable>: View {
     let title: String
     let items: [TMDBListItem]
     let isCompact: Bool
-    let destination: AnyView
-
-    init<V: View>(title: String, items: [TMDBListItem], isCompact: Bool, destination: V) {
-        self.title = title
-        self.items = items
-        self.isCompact = isCompact
-        self.destination = AnyView(destination)
-    }
+    let destination: D
 
     var body: some View {
         VStack(alignment: .leading, spacing: isCompact ? 6 : 12) {
-            NavigationLink(destination: destination) {
+            NavigationLink(value: destination) {
                 SectionHeader(title: title, isCompact: isCompact)
             }
             .buttonStyle(PlainButtonStyle())

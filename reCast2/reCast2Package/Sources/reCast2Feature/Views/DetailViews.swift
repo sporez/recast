@@ -681,6 +681,41 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Upcoming Popularity Threshold")
+                            Spacer()
+                            Text("\(Int(discoverSettings.upcomingPopularityThreshold))")
+                                .foregroundStyle(.secondary)
+                        }
+                        
+                        Slider(
+                            value: Binding(
+                                get: { discoverSettings.upcomingPopularityThreshold },
+                                set: { discoverSettings.upcomingPopularityThreshold = $0; discoverSettings.save() }
+                            ),
+                            in: 0...100,
+                            step: 1
+                        ) {
+                            Text("Popularity Threshold")
+                        } minimumValueLabel: {
+                            Text("0")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } maximumValueLabel: {
+                            Text("100")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                } header: {
+                    Text("Content Filtering")
+                } footer: {
+                    Text("Filter out obscure upcoming movies and TV shows. Higher values show only more popular content.")
+                }
+
+                Section {
                     Button {
                         showAdvancedSettings.toggle()
                     } label: {

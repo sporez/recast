@@ -264,7 +264,6 @@ struct AccountView: View {
     private func loadCustomLists() async {
         // v4 API needs the v4 account ID, not the v3 user ID
         guard let v4AccountId = authManager.v4AccountId else {
-            print("No v4 account ID available - user needs to authorize v4 access")
             return
         }
 
@@ -273,8 +272,10 @@ struct AccountView: View {
         do {
             let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
             customLists = response.results
+        } catch TMDBError.v4TokenExpired {
+            authManager.errorMessage = "Your list access has expired. Please re-authorize below."
         } catch {
-            print("Failed to load custom lists: \(error)")
+            authManager.errorMessage = "Failed to load lists: \(error.localizedDescription)"
         }
 
         isLoadingLists = false

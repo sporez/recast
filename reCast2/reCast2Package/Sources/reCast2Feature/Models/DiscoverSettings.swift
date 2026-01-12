@@ -280,6 +280,9 @@ struct DiscoverSettings: Codable, Equatable {
     var showTVDates: Bool
     var showMovieRatings: Bool
     var showTVRatings: Bool
+    
+    // Filter settings
+    var upcomingPopularityThreshold: Double
 
     // Custom list tracking (user-created lists from TMDB)
     var customListIds: [Int]           // Order of custom lists
@@ -299,6 +302,7 @@ struct DiscoverSettings: Codable, Equatable {
         showTVDates = try container.decodeIfPresent(Bool.self, forKey: .showTVDates) ?? false
         showMovieRatings = try container.decodeIfPresent(Bool.self, forKey: .showMovieRatings) ?? false
         showTVRatings = try container.decodeIfPresent(Bool.self, forKey: .showTVRatings) ?? false
+        upcomingPopularityThreshold = try container.decodeIfPresent(Double.self, forKey: .upcomingPopularityThreshold) ?? 10.0
         customListIds = try container.decodeIfPresent([Int].self, forKey: .customListIds) ?? []
         enabledCustomListIds = try container.decodeIfPresent(Set<Int>.self, forKey: .enabledCustomListIds) ?? []
     }
@@ -306,6 +310,7 @@ struct DiscoverSettings: Codable, Equatable {
     init(orderedListIds: [String], enabledListIds: Set<String>, dateRangeSettings: [String: DateRangeType],
          showMovieDates: Bool = true, showTVDates: Bool = false,
          showMovieRatings: Bool = false, showTVRatings: Bool = false,
+         upcomingPopularityThreshold: Double = 10.0,
          customListIds: [Int] = [], enabledCustomListIds: Set<Int> = []) {
         self.orderedListIds = orderedListIds
         self.enabledListIds = enabledListIds
@@ -314,6 +319,7 @@ struct DiscoverSettings: Codable, Equatable {
         self.showTVDates = showTVDates
         self.showMovieRatings = showMovieRatings
         self.showTVRatings = showTVRatings
+        self.upcomingPopularityThreshold = upcomingPopularityThreshold
         self.customListIds = customListIds
         self.enabledCustomListIds = enabledCustomListIds
     }

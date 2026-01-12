@@ -47,16 +47,6 @@ struct ListDetailView: View {
         .task {
             await viewModel.load()
         }
-        .navigationDestination(for: MediaDestination.self) { destination in
-            switch destination {
-            case .movie(let id):
-                MovieDetailView(id: id)
-            case .tv(let id):
-                TVDetailView(id: id)
-            case .person(let id):
-                PersonDetailView(id: id)
-            }
-        }
     }
 }
 

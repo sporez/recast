@@ -12,8 +12,8 @@ enum TMDBEndpoint: Hashable {
     case onTheAirTV
     case airingTodayTV
     // Discover endpoints with date filtering
-    case discoverMovies(releaseDateGte: String?, releaseDateLte: String?, sortBy: String?, voteCountGte: Int?)
-    case discoverTV(airDateGte: String?, airDateLte: String?, sortBy: String?, voteCountGte: Int?)
+    case discoverMovies(releaseDateGte: String?, releaseDateLte: String?, sortBy: String?, voteCountGte: Int?, popularityGte: Double?)
+    case discoverTV(airDateGte: String?, airDateLte: String?, sortBy: String?, voteCountGte: Int?, popularityGte: Double?)
     case movieDetails(Int)
     case tvDetails(Int)
     case tvSeasonDetails(Int, Int) // seriesId, seasonNumber
@@ -57,6 +57,7 @@ enum TMDBEndpoint: Hashable {
     case v4ListItemStatus(listId: Int, mediaId: Int, mediaType: String)
     case v4CreateList
     case v4DeleteList(listId: Int)
+    case configuration
 
     var path: String {
         switch self {
@@ -112,6 +113,7 @@ enum TMDBEndpoint: Hashable {
         case .v4ListItemStatus(let listId, _, _): return "/4/list/\(listId)/item_status"
         case .v4CreateList: return "/4/list"
         case .v4DeleteList(let listId): return "/4/list/\(listId)"
+        case .configuration: return "/configuration"
         }
     }
     
@@ -119,19 +121,21 @@ enum TMDBEndpoint: Hashable {
         switch self {
         case .search(let query):
             return [URLQueryItem(name: "query", value: query)]
-        case .discoverMovies(let releaseDateGte, let releaseDateLte, let sortBy, let voteCountGte):
+        case .discoverMovies(let releaseDateGte, let releaseDateLte, let sortBy, let voteCountGte, let popularityGte):
             var items: [URLQueryItem] = []
             if let gte = releaseDateGte { items.append(URLQueryItem(name: "primary_release_date.gte", value: gte)) }
             if let lte = releaseDateLte { items.append(URLQueryItem(name: "primary_release_date.lte", value: lte)) }
             if let sort = sortBy { items.append(URLQueryItem(name: "sort_by", value: sort)) }
             if let votes = voteCountGte { items.append(URLQueryItem(name: "vote_count.gte", value: "\(votes)")) }
+            if let popularity = popularityGte { items.append(URLQueryItem(name: "popularity.gte", value: "\(popularity)")) }
             return items
-        case .discoverTV(let airDateGte, let airDateLte, let sortBy, let voteCountGte):
+        case .discoverTV(let airDateGte, let airDateLte, let sortBy, let voteCountGte, let popularityGte):
             var items: [URLQueryItem] = []
             if let gte = airDateGte { items.append(URLQueryItem(name: "air_date.gte", value: gte)) }
             if let lte = airDateLte { items.append(URLQueryItem(name: "air_date.lte", value: lte)) }
             if let sort = sortBy { items.append(URLQueryItem(name: "sort_by", value: sort)) }
             if let votes = voteCountGte { items.append(URLQueryItem(name: "vote_count.gte", value: "\(votes)")) }
+            if let popularity = popularityGte { items.append(URLQueryItem(name: "popularity.gte", value: "\(popularity)")) }
             return items
         case .accountFavoriteMovies(_, let sessionId),
              .accountFavoriteTV(_, let sessionId),
@@ -169,14 +173,16 @@ enum TMDBError: Error, LocalizedError {
     case invalidResponse
     case decodingError
     case missingApiKey
+    case v4TokenExpired
     case apiError(String)
-    
+
     var errorDescription: String? {
         switch self {
         case .invalidURL: return "Invalid URL"
         case .invalidResponse: return "Invalid response from server"
         case .decodingError: return "Failed to decode data"
         case .missingApiKey: return "Please enter your TMDB API Key in Settings"
+        case .v4TokenExpired: return "Your list access has expired. Please re-authorize."
         case .apiError(let reason): return reason
         }
     }
@@ -189,13 +195,22 @@ enum TMDBVersion {
 
 actor TMDBService {
     static let shared = TMDBService()
-    private var baseURL: String { TMDBConfig.apiBaseURL }
+    private let officialTMDBURL = "https://api.themoviedb.org"
     private let decoder: JSONDecoder
     private let cache = CacheService.shared
 
     private init() {
         decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .useDefaultKeys // Models already handle keys
+    }
+
+    /// Returns the appropriate base URL - v4 auth endpoints must use official TMDB API
+    private func baseURL(for endpoint: TMDBEndpoint) -> String {
+        // v4 endpoints require authorization and must go directly to TMDB
+        if endpoint.path.hasPrefix("/4/") {
+            return officialTMDBURL
+        }
+        return TMDBConfig.apiBaseURL
     }
 
     /// Fetch data from TMDB API with caching support
@@ -221,8 +236,8 @@ actor TMDBService {
 
         let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
         let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
-        
-        var components = URLComponents(string: baseURL + path)
+
+        var components = URLComponents(string: baseURL(for: endpoint) + path)
         var queryItems: [URLQueryItem] = []
         if version == .v3 {
             queryItems.append(URLQueryItem(name: "api_key", value: TMDBConfig.apiKey))
@@ -251,6 +266,13 @@ actor TMDBService {
             if let str = String(data: data, encoding: .utf8) {
                  print("API Error (\(httpResponse.statusCode)) for \(endpoint): \(str)")
             }
+            // If 401 on v4 endpoint, the v4 token has expired
+            if httpResponse.statusCode == 401 && version == .v4 {
+                await MainActor.run {
+                    AuthManager.shared.clearV4Credentials()
+                }
+                throw TMDBError.v4TokenExpired
+            }
             throw TMDBError.invalidResponse
         }
 
@@ -272,8 +294,8 @@ actor TMDBService {
         
         let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
         let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
-        
-        var components = URLComponents(string: baseURL + path)
+
+        var components = URLComponents(string: baseURL(for: endpoint) + path)
         var queryItems: [URLQueryItem] = []
         if version == .v3 {
             queryItems.append(URLQueryItem(name: "api_key", value: TMDBConfig.apiKey))
@@ -333,7 +355,7 @@ actor TMDBService {
         let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
         let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
 
-        var components = URLComponents(string: baseURL + path)
+        var components = URLComponents(string: baseURL(for: endpoint) + path)
         var queryItems: [URLQueryItem] = []
         if version == .v3 {
             queryItems.append(URLQueryItem(name: "api_key", value: TMDBConfig.apiKey))
@@ -385,8 +407,8 @@ actor TMDBService {
         
         let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
         let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
-        
-        var components = URLComponents(string: baseURL + path)
+
+        var components = URLComponents(string: baseURL(for: endpoint) + path)
         var queryItems: [URLQueryItem] = []
         if version == .v3 {
             queryItems.append(URLQueryItem(name: "api_key", value: TMDBConfig.apiKey))
@@ -462,6 +484,28 @@ actor TMDBService {
     /// Clear all cached data
     func clearAllCache() async {
         await cache.invalidateAll()
+    }
+    
+    /// Fetches the API configuration (specifically for images)
+    func fetchConfiguration() async {
+        do {
+            let config: TMDBConfiguration = try await fetch(.configuration)
+            // Store the secure base URL
+            // We append the size placeholder logic implicitly in TMDBConfig, 
+            // but the API returns something like "https://image.tmdb.org/t/p/"
+            // We verify it has a trailing slash or add it if missing.
+            var url = config.images.secureBaseUrl
+            if !url.hasSuffix("/") {
+                url += "/"
+            }
+            
+            await MainActor.run {
+                TMDBConfig.dynamicImageBaseURL = url
+            }
+            print("✅ TMDB Configuration Fetched. Image Base URL: \(url)")
+        } catch {
+            print("⚠️ Failed to fetch TMDB configuration: \(error)")
+        }
     }
 }
 

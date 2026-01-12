@@ -55,6 +55,8 @@ struct CacheConfiguration: Codable, Sendable {
             return detailsTTL
         case .search:
             return searchTTL
+        case .configuration:
+            return 259200 // 3 days
         // User-specific data
         case .accountFavoriteMovies, .accountFavoriteTV, .accountWatchlistMovies, .accountWatchlistTV,
              .accountLists, .v4AccountLists, .v4ListDetails, .v3ListDetails, .v4Favorites, .v4Watchlist:

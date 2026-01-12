@@ -20,5 +20,9 @@ public struct ContentView: View {
                     Image(systemName: "square.stack.3d.down.right")
                 }
         }
+        .task {
+            // Fetch dynamic configuration (e.g. image base URL)
+            await TMDBService.shared.fetchConfiguration()
+        }
     }
 }

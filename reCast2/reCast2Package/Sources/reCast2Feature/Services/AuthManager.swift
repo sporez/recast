@@ -79,12 +79,10 @@ public class AuthManager: NSObject, ObservableObject {
             currentUser = nil
         }
 
-        // Check for v4 write access
-        if let v4Token = keychain.read(service: v4AccessTokenKey, account: "tmdb"), !v4Token.isEmpty {
-            hasV4WriteAccess = true
-        } else {
-            hasV4WriteAccess = false
-        }
+        // Check for v4 write access (need both token AND account ID)
+        let v4Token = keychain.read(service: v4AccessTokenKey, account: "tmdb")
+        let v4AccountId = keychain.read(service: v4AccountIdKey, account: "tmdb")
+        hasV4WriteAccess = !(v4Token?.isEmpty ?? true) && !(v4AccountId?.isEmpty ?? true)
     }
     
     // MARK: - Authentication Flow
@@ -130,6 +128,13 @@ public class AuthManager: NSObject, ObservableObject {
         currentUser = nil
     }
 
+    /// Clears only v4 credentials (called when v4 token expires)
+    public func clearV4Credentials() {
+        keychain.delete(service: v4AccessTokenKey, account: "tmdb")
+        keychain.delete(service: v4AccountIdKey, account: "tmdb")
+        hasV4WriteAccess = false
+    }
+
     // MARK: - v4 Authorization Flow (for write access to lists)
 
     /// Authorizes v4 access token with write permissions for custom lists
@@ -157,9 +162,8 @@ public class AuthManager: NSObject, ObservableObject {
                 if let accountId = accountId {
                     keychain.save(accountId, service: v4AccountIdKey, account: "tmdb")
                 }
-                hasV4WriteAccess = true
 
-                print("Successfully authorized v4 write access, account ID: \(accountId ?? "unknown")")
+                hasV4WriteAccess = true
 
             } catch {
                 print("v4 Authorization error: \(error)")

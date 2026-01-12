@@ -37,7 +37,23 @@ struct TMDBConfig {
         }
     }
     
+    private static let imageBaseURLStorageKey = "tmdb_image_base_url"
+    static var dynamicImageBaseURL: String? {
+        get {
+            UserDefaults.standard.string(forKey: imageBaseURLStorageKey)
+        }
+        set {
+            UserDefaults.standard.set(newValue, forKey: imageBaseURLStorageKey)
+        }
+    }
+    
     static var imageBaseURL: String {
+        // 1. Prefer dynamically fetched configuration
+        if let dynamic = dynamicImageBaseURL, !dynamic.isEmpty {
+            return dynamic
+        }
+        
+        // 2. Fallback logic
         let base = apiBaseURL
         if base.contains("themoviedb.org") {
             return "https://image.tmdb.org/t/p/"
