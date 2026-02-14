@@ -1,0 +1,113 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+
+  <!-- reCast icon: film strip curled in a circle with arrow -->
+  <!-- Film strip: band with rectangular sprocket holes along outer edge -->
+
+  <defs>
+    <!-- The film strip ring shape with sprocket holes cut out -->
+    <mask id="filmMask">
+      <rect width="1024" height="1024" fill="black"/>
+
+      <!-- Main ring: outer r=400, inner r=250 -->
+      <!-- But we cut a gap from ~330deg to ~30deg (top-right) for the arrow -->
+      <!-- Arc from 30deg to 330deg (clockwise, going the long way around) -->
+      <path d="
+        M 862 412
+        A 400 400 0 1 1 712 212
+        L 662 282
+        A 300 300 0 1 0 787 462
+        Z
+      " fill="white"/>
+    </mask>
+
+    <!-- Sprocket holes: small rectangles along the OUTER edge of the strip -->
+    <!-- Positioned at radius ~375 from center (just inside outer edge of 400) -->
+    <mask id="sprocketCut">
+      <rect width="1024" height="1024" fill="white"/>
+
+      <!-- 18 rectangular holes spaced around the outer edge -->
+      <!-- Each hole is ~24x14, positioned at r=378 from center, rotated -->
+      <!-- We skip the gap region (~330 to 30 degrees) -->
+
+      <!-- Using transform rotate around center 512,512 -->
+      <!-- Starting at 40deg, every 18deg, stopping at 320deg = 16 holes -->
+
+      <g>
+        <!-- 40deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(40 512 512)"/>
+        <!-- 58deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(58 512 512)"/>
+        <!-- 76deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(76 512 512)"/>
+        <!-- 94deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(94 512 512)"/>
+        <!-- 112deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(112 512 512)"/>
+        <!-- 130deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(130 512 512)"/>
+        <!-- 148deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(148 512 512)"/>
+        <!-- 166deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(166 512 512)"/>
+        <!-- 184deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(184 512 512)"/>
+        <!-- 202deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(202 512 512)"/>
+        <!-- 220deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(220 512 512)"/>
+        <!-- 238deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(238 512 512)"/>
+        <!-- 256deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(256 512 512)"/>
+        <!-- 274deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(274 512 512)"/>
+        <!-- 292deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(292 512 512)"/>
+        <!-- 310deg -->
+        <rect x="500" y="127" width="24" height="14" rx="2" fill="black" transform="rotate(310 512 512)"/>
+      </g>
+
+      <!-- Frame dividers: thin radial lines separating "frames" in the strip -->
+      <!-- These are thin rectangles pointing radially, in the middle band -->
+      <g>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(49 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(67 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(85 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(103 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(121 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(139 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(157 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(175 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(193 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(211 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(229 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(247 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(265 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(283 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(301 512 512)"/>
+        <rect x="510" y="160" width="4" height="100" fill="black" transform="rotate(319 512 512)"/>
+      </g>
+    </mask>
+  </defs>
+
+  <g>
+    <!-- Film strip ring with sprocket holes and frame dividers cut out -->
+    <g mask="url(#sprocketCut)">
+      <g mask="url(#filmMask)">
+        <rect width="1024" height="1024" fill="white"/>
+      </g>
+    </g>
+
+    <!-- Arrow head at the leading end of the strip (clockwise direction) -->
+    <!-- The gap is roughly from 330deg to 30deg -->
+    <!-- Arrow at the 30deg end, pointing along the curve (clockwise) -->
+    <!-- 30deg from top: roughly at (712, 212) going toward (862,412) direction -->
+    <polygon points="730,195 690,300 800,280" fill="white"/>
+
+    <!-- Tail end of strip at 330deg is just the blunt end of the ring — no arrow -->
+
+    <!-- Play triangle in center -->
+    <polygon points="460,390 460,634 680,512" fill="white"/>
+  </g>
+
+</svg>
