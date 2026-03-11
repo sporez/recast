@@ -43,8 +43,14 @@ fastlane/test_output
 .gemini/
 .gemini-clipboard/
 .claude/
+.opencode/
 .cursor/*
 !.cursor/rules/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+deploy_to_device.sh
+build.log
 
 # Temporary files
 tmp/

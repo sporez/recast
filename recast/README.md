@@ -1,125 +1,36 @@
-# reCast2 - iOS App
+# Recast
 
-A modern iOS application using a **workspace + SPM package** architecture for clean separation between app shell and feature code.
+Recast is a native iOS app built with SwiftUI and a workspace plus Swift Package layout. The app target stays thin while the package contains the product code, models, services, views, and tests.
 
-## AI Assistant Rules Files
+## Layout
 
-This template includes **opinionated rules files** for popular AI coding assistants. These files establish coding standards, architectural patterns, and best practices for modern iOS development using the latest APIs and Swift features.
-
-### Included Rules Files
-- **Claude Code**: `CLAUDE.md` - Claude Code rules
-- **Cursor**: `.cursor/*.mdc` - Cursor-specific rules
-- **GitHub Copilot**: `.github/copilot-instructions.md` - GitHub Copilot rules
-
-### Customization Options
-These rules files are **starting points** - feel free to:
-- ✅ **Edit them** to match your team's coding standards
-- ✅ **Delete them** if you prefer different approaches
-- ✅ **Add your own** rules for other AI tools
-- ✅ **Update them** as new iOS APIs become available
-
-### What Makes These Rules Opinionated
-- **No ViewModels**: Embraces pure SwiftUI state management patterns
-- **Swift 6+ Concurrency**: Enforces modern async/await over legacy patterns
-- **Latest APIs**: Recommends iOS 18+ features with optional iOS 26 guidelines
-- **Testing First**: Promotes Swift Testing framework over XCTest
-- **Performance Focus**: Emphasizes @Observable over @Published for better performance
-
-**Note for AI assistants**: You MUST read the relevant rules files before making changes to ensure consistency with project standards.
-
-## Project Architecture
-
+```text
+recast/
+├── Config/
+├── recast.xcworkspace/
+├── Recast.xcodeproj/
+├── Recast/
+├── RecastPackage/
+│   ├── Package.swift
+│   ├── Sources/RecastFeature/
+│   └── Tests/RecastFeatureTests/
+└── RecastUITests/
 ```
-reCast2/
-├── reCast2.xcworkspace/              # Open this file in Xcode
-├── reCast2.xcodeproj/                # App shell project
-├── reCast2/                          # App target (minimal)
-│   ├── Assets.xcassets/                # App-level assets (icons, colors)
-│   ├── reCast2App.swift              # App entry point
-│   └── reCast2.xctestplan            # Test configuration
-├── reCast2Package/                   # 🚀 Primary development area
-│   ├── Package.swift                   # Package configuration
-│   ├── Sources/reCast2Feature/       # Your feature code
-│   └── Tests/reCast2FeatureTests/    # Unit tests
-└── reCast2UITests/                   # UI automation tests
-```
-
-## Key Architecture Points
-
-### Workspace + SPM Structure
-- **App Shell**: `reCast2/` contains minimal app lifecycle code
-- **Feature Code**: `reCast2Package/Sources/reCast2Feature/` is where most development happens
-- **Separation**: Business logic lives in the SPM package, app target just imports and displays it
-
-### Buildable Folders (Xcode 16)
-- Files added to the filesystem automatically appear in Xcode
-- No need to manually add files to project targets
-- Reduces project file conflicts in teams
 
 ## Development Notes
 
-### Code Organization
-Most development happens in `reCast2Package/Sources/reCast2Feature/` - organize your code as you prefer.
-
-### Public API Requirements
-Types exposed to the app target need `public` access:
-```swift
-public struct NewView: View {
-    public init() {}
-    
-    public var body: some View {
-        // Your view code
-    }
-}
-```
-
-### Adding Dependencies
-Edit `reCast2Package/Package.swift` to add SPM dependencies:
-```swift
-dependencies: [
-    .package(url: "https://github.com/example/SomePackage", from: "1.0.0")
-],
-targets: [
-    .target(
-        name: "reCast2Feature",
-        dependencies: ["SomePackage"]
-    ),
-]
-```
-
-### Test Structure
-- **Unit Tests**: `reCast2Package/Tests/reCast2FeatureTests/` (Swift Testing framework)
-- **UI Tests**: `reCast2UITests/` (XCUITest framework)
-- **Test Plan**: `reCast2.xctestplan` coordinates all tests
+- Open `recast.xcworkspace` in Xcode.
+- The main implementation lives in `RecastPackage/Sources/RecastFeature/`.
+- Unit tests live in `RecastPackage/Tests/RecastFeatureTests/`.
+- UI tests live in `RecastUITests/`.
+- Shared build settings live in `Config/`.
 
 ## Configuration
 
-### XCConfig Build Settings
-Build settings are managed through **XCConfig files** in `Config/`:
-- `Config/Shared.xcconfig` - Common settings (bundle ID, versions, deployment target)
-- `Config/Debug.xcconfig` - Debug-specific settings  
-- `Config/Release.xcconfig` - Release-specific settings
-- `Config/Tests.xcconfig` - Test-specific settings
+- `Config/Shared.xcconfig` defines the shared app identity and deployment target.
+- `Config/Recast.entitlements` contains the app capabilities.
+- TMDB credentials are entered in-app and stored locally on device.
 
-### Entitlements Management
-App capabilities are managed through a **declarative entitlements file**:
-- `Config/reCast2.entitlements` - All app entitlements and capabilities
-- AI agents can safely edit this XML file to add HealthKit, CloudKit, Push Notifications, etc.
-- No need to modify complex Xcode project files
+## TestFlight
 
-### Asset Management
-- **App-Level Assets**: `reCast2/Assets.xcassets/` (app icon, accent color)
-- **Feature Assets**: Add `Resources/` folder to SPM package if needed
-
-### SPM Package Resources
-To include assets in your feature package:
-```swift
-.target(
-    name: "reCast2Feature",
-    dependencies: [],
-    resources: [.process("Resources")]
-)
-```
-
-### Generated with XcodeBuildMCP
-This project was scaffolded using [XcodeBuildMCP](https://github.com/cameroncooke/XcodeBuildMCP), which provides tools for AI-assisted iOS development workflows.
+- https://testflight.apple.com/join/tvDzK6Ju

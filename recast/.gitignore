@@ -4,6 +4,18 @@
 
 ## User settings
 xcuserdata/
+.DS_Store
+
+# Local AI/dev tooling
+.claude/
+.gemini/
+.gemini-clipboard/
+.opencode/
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+deploy_to_device.sh
+build.log
 
 ## Obj-C/Swift specific
 *.hmap
