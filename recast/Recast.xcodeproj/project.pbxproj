@@ -17,7 +17,7 @@
 			containerPortal = 8B41F63D2DEDD0D5001A66F9 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 8B41F6442DEDD0D5001A66F9;
-			remoteInfo = reCast2;
+			remoteInfo = Recast;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -130,7 +130,7 @@
 			packageProductDependencies = (
 				2805B72F2F412CA2001AF6FB /* RecastFeature */,
 			);
-			productName = reCast2;
+			productName = Recast;
 			productReference = 8B41F6452DEDD0D5001A66F9 /* Recast.app */;
 			productType = "com.apple.product-type.application";
 		};
@@ -154,7 +154,7 @@
 			packageProductDependencies = (
 				2896C9B42F412D37001BB7EE /* RecastFeature */,
 			);
-			productName = reCast2UITests;
+			productName = RecastUITests;
 			productReference = 8B41F65C2DEDD0D6001A66F9 /* Recast.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
@@ -428,7 +428,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = reCast2;
+				TEST_TARGET_NAME = Recast;
 			};
 			name = Debug;
 		};
@@ -442,7 +442,7 @@
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = reCast2;
+				TEST_TARGET_NAME = Recast;
 			};
 			name = Release;
 		};
