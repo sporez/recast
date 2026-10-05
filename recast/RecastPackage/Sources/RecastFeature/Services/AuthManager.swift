@@ -34,10 +34,6 @@ public struct TMDBUser: Codable, Identifiable {
 public class AuthManager: NSObject, ObservableObject {
     public static let shared = AuthManager()
     
-    private var apiKey: String {
-        TMDBConfig.apiKey
-    }
-    
     @Published public var isAuthenticated: Bool = false
     @Published public var currentUser: TMDBUser?
     @Published public var errorMessage: String?
@@ -115,13 +111,15 @@ public class AuthManager: NSObject, ObservableObject {
                 await fetchUserDetails()
                 
             } catch {
-                print("Login error: \(error)")
+                Log.auth.error("Login error: \(error.localizedDescription)")
                 errorMessage = error.localizedDescription
             }
         }
     }
     
     public func logout() {
+        let sessionId = self.sessionId
+        let v4Token = authorizedV4AccessToken
         keychain.delete(service: sessionKey, account: "tmdb")
         keychain.delete(service: v4AccessTokenKey, account: "tmdb")
         keychain.delete(service: v4AccountIdKey, account: "tmdb")
@@ -129,6 +127,7 @@ public class AuthManager: NSObject, ObservableObject {
         hasV4WriteAccess = false
         currentUser = nil
         Task {
+            await revokeOnServer(sessionId: sessionId, v4Token: v4Token)
             await TMDBService.shared.invalidateUserCache()
         }
     }
@@ -172,7 +171,7 @@ public class AuthManager: NSObject, ObservableObject {
                 hasV4WriteAccess = true
 
             } catch {
-                print("v4 Authorization error: \(error)")
+                Log.auth.error("v4 Authorization error: \(error.localizedDescription)")
                 errorMessage = "Failed to authorize list access: \(error.localizedDescription)"
             }
         }
@@ -183,78 +182,73 @@ public class AuthManager: NSObject, ObservableObject {
             throw AuthError.apiError("Please enter your v4 Read Access Token in Settings first")
         }
 
-        let url = URL(string: "https://api.themoviedb.org/4/auth/request_token")!
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.addValue("Bearer \(TMDBConfig.v4AccessToken)", forHTTPHeaderField: "Authorization")
-
-        // Body with redirect_to
-        let body = ["redirect_to": "\(redirectScheme)://v4auth"]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
-            if let str = String(data: data, encoding: .utf8) {
-                print("v4 request token error: \(str)")
-            }
+        let (data, response) = try await send(path: "/4/auth/request_token", method: "POST",
+                                              json: ["redirect_to": "\(redirectScheme)://v4auth"])
+        guard (200...299).contains(response.statusCode) else {
+            Log.auth.error("v4 request token failed: HTTP \(response.statusCode)")
             throw AuthError.apiError("Failed to create v4 request token")
         }
 
         let tokenResponse = try JSONDecoder().decode(V4RequestTokenResponse.self, from: data)
-
         guard tokenResponse.success, let token = tokenResponse.requestToken else {
             throw AuthError.apiError("Failed to create v4 request token")
         }
-
         return token
     }
 
     private func createV4AccessToken(requestToken: String) async throws -> (accessToken: String, accountId: String?) {
-        let url = URL(string: "https://api.themoviedb.org/4/auth/access_token")!
-
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.addValue("Bearer \(TMDBConfig.v4AccessToken)", forHTTPHeaderField: "Authorization")
-
-        let body = ["request_token": requestToken]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
-            if let str = String(data: data, encoding: .utf8) {
-                print("v4 access token error: \(str)")
-            }
+        let (data, response) = try await send(path: "/4/auth/access_token", method: "POST",
+                                              json: ["request_token": requestToken])
+        guard (200...299).contains(response.statusCode) else {
+            Log.auth.error("v4 access token failed: HTTP \(response.statusCode)")
             throw AuthError.apiError("Failed to create v4 access token")
         }
 
         let tokenResponse = try JSONDecoder().decode(V4AccessTokenResponse.self, from: data)
-
         guard tokenResponse.success, let accessToken = tokenResponse.accessToken else {
             throw AuthError.apiError("Failed to obtain v4 access token")
         }
-
         return (accessToken, tokenResponse.accountId)
     }
     
     // MARK: - API Calls
+
+    /// Sends an auth request with the app-level credentials (never the user's write token).
+    private func send(path: String, queryItems: [URLQueryItem] = [], method: String = "GET",
+                      json: [String: String]? = nil) async throws -> (Data, HTTPURLResponse) {
+        let credentials = TMDBCredentials(apiKey: TMDBConfig.apiKey, readToken: TMDBConfig.v4AccessToken, authorizedToken: nil)
+        let body = try json.map { try JSONSerialization.data(withJSONObject: $0) }
+        let (request, _) = try TMDBService.makeRequest(path: path, queryItems: queryItems, method: method,
+                                                       body: body, credentials: credentials)
+        let (data, response) = try await TMDBService.apiSession.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw AuthError.apiError("Invalid response from TMDB")
+        }
+        return (data, httpResponse)
+    }
+
+    private func apiErrorMessage(_ data: Data, status: Int) -> String {
+        (try? JSONDecoder().decode(TMDBErrorResponse.self, from: data))?.statusMessage ?? "API Error \(status)"
+    }
+
+    /// Best-effort revocation so a signed-out session can't be reused.
+    private func revokeOnServer(sessionId: String?, v4Token: String?) async {
+        if let sessionId, !sessionId.isEmpty {
+            _ = try? await send(path: "/authentication/session", method: "DELETE", json: ["session_id": sessionId])
+        }
+        if let v4Token, !v4Token.isEmpty {
+            _ = try? await send(path: "/4/auth/access_token", method: "DELETE", json: ["access_token": v4Token])
+        }
+    }
     
     public func fetchUserDetails() async {
         guard let sessionId = keychain.read(service: sessionKey, account: "tmdb") else { return }
         
-        let urlString = "https://api.themoviedb.org/3/account?api_key=\(apiKey)&session_id=\(sessionId)"
-        guard let url = URL(string: urlString) else { return }
-        
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
+            let (data, response) = try await send(path: "/account", queryItems: [URLQueryItem(name: "session_id", value: sessionId)])
             
-            if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
-                print("Fetch user error: Status \(httpResponse.statusCode)")
-                if let str = String(data: data, encoding: .utf8) { print("Body: \(str)") }
+            if !(200...299).contains(response.statusCode) {
+                Log.auth.error("Fetch user failed: HTTP \(response.statusCode)")
                 
                 // Only a rejected session should sign the user out. An invalid API key
                 // (e.g. a typo in Settings) also returns 401 but leaves the session valid.
@@ -269,7 +263,7 @@ public class AuthManager: NSObject, ObservableObject {
             let user = try JSONDecoder().decode(TMDBUser.self, from: data)
             self.currentUser = user
         } catch {
-            print("Error fetching user details: \(error)")
+            Log.auth.error("Error fetching user details: \(error.localizedDescription)")
         }
     }
     
@@ -278,21 +272,12 @@ public class AuthManager: NSObject, ObservableObject {
     static let invalidSessionStatusCodes: Set<Int> = [3, 17]
 
     private func createRequestToken() async throws -> String {
-        let urlString = "https://api.themoviedb.org/3/authentication/token/new?api_key=\(apiKey)"
-        guard let url = URL(string: urlString) else { throw AuthError.invalidURL }
-        
-        let (data, response) = try await URLSession.shared.data(from: url)
-        
-        if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
-            // Try to decode error message
-            if let apiError = try? JSONDecoder().decode(TMDBErrorResponse.self, from: data) {
-                throw AuthError.apiError(apiError.statusMessage ?? "API Error \(httpResponse.statusCode)")
-            }
-            throw AuthError.apiError("HTTP \(httpResponse.statusCode)")
+        let (data, response) = try await send(path: "/authentication/token/new")
+        guard (200...299).contains(response.statusCode) else {
+            throw AuthError.apiError(apiErrorMessage(data, status: response.statusCode))
         }
         
         let tokenResponse = try JSONDecoder().decode(RequestTokenResponse.self, from: data)
-        
         guard tokenResponse.success, let token = tokenResponse.requestToken else {
             throw AuthError.apiError("Failed to create request token (success=false)")
         }
@@ -300,27 +285,13 @@ public class AuthManager: NSObject, ObservableObject {
     }
     
     private func createSessionId(requestToken: String) async throws -> String {
-        let urlString = "https://api.themoviedb.org/3/authentication/session/new?api_key=\(apiKey)"
-        guard let url = URL(string: urlString) else { throw AuthError.invalidURL }
-        
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        
-        let body = ["request_token": requestToken]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        
-        let (data, response) = try await URLSession.shared.data(for: request)
-        
-        if let httpResponse = response as? HTTPURLResponse, !(200...299).contains(httpResponse.statusCode) {
-             if let apiError = try? JSONDecoder().decode(TMDBErrorResponse.self, from: data) {
-                throw AuthError.apiError(apiError.statusMessage ?? "API Error \(httpResponse.statusCode)")
-            }
-            throw AuthError.apiError("HTTP \(httpResponse.statusCode)")
+        let (data, response) = try await send(path: "/authentication/session/new", method: "POST",
+                                              json: ["request_token": requestToken])
+        guard (200...299).contains(response.statusCode) else {
+            throw AuthError.apiError(apiErrorMessage(data, status: response.statusCode))
         }
         
         let sessionResponse = try JSONDecoder().decode(SessionIdResponse.self, from: data)
-        
         guard let sessionId = sessionResponse.sessionId else {
             throw AuthError.apiError("Failed to create session ID")
         }

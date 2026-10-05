@@ -117,6 +117,10 @@ enum TMDBEndpoint: Hashable {
         }
     }
     
+    var version: TMDBVersion {
+        path.hasPrefix("/4/") ? .v4 : .v3
+    }
+
     var queryItems: [URLQueryItem] {
         switch self {
         case .search(let query):
@@ -168,22 +172,30 @@ enum TMDBEndpoint: Hashable {
     }
 }
 
-enum TMDBError: Error, LocalizedError {
+enum TMDBError: Error, LocalizedError, Equatable {
     case invalidURL
     case invalidResponse
     case decodingError
     case missingApiKey
     case v4TokenExpired
-    case apiError(String)
+    case rateLimited
+    case http(status: Int, message: String?)
 
     var errorDescription: String? {
         switch self {
         case .invalidURL: return "Invalid URL"
         case .invalidResponse: return "Invalid response from server"
-        case .decodingError: return "Failed to decode data"
+        case .decodingError: return "TMDB sent data the app couldn't read."
         case .missingApiKey: return "Please enter your TMDB API Key in Settings"
         case .v4TokenExpired: return "Your list access has expired. Please re-authorize."
-        case .apiError(let reason): return reason
+        case .rateLimited: return "TMDB is limiting requests right now. Please try again in a moment."
+        case .http(let status, let message):
+            switch status {
+            case 401: return "TMDB rejected your credentials. Check your API key and access token in Settings."
+            case 404: return message ?? "That item couldn't be found on TMDB."
+            case 500...: return "TMDB is having problems right now. Please try again later."
+            default: return message ?? "TMDB request failed (HTTP \(status))."
+            }
         }
     }
 }
@@ -193,11 +205,29 @@ enum TMDBVersion {
     case v4
 }
 
+/// Credentials available for a request. The authorized token carries the user's write
+/// access; the read token is the app-level v4 token; the API key is the v3 fallback.
+struct TMDBCredentials: Sendable {
+    let apiKey: String
+    let readToken: String
+    let authorizedToken: String?
+}
+
 actor TMDBService {
     static let shared = TMDBService()
-    private let baseURL = TMDBConfig.apiBaseURL
     private let decoder: JSONDecoder
     private let cache = CacheService.shared
+
+    /// API traffic skips URLCache; responses are cached by CacheService instead.
+    static let apiSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 20
+        return URLSession(configuration: configuration)
+    }()
+
+    private static let maxRetries = 2
 
     private init() {
         decoder = JSONDecoder()
@@ -209,242 +239,151 @@ actor TMDBService {
     ///   - endpoint: The TMDB endpoint to fetch from
     ///   - bypassCache: If true, skip cache and fetch fresh data (use for pull-to-refresh)
     func fetch<T: Codable & Sendable>(_ endpoint: TMDBEndpoint, bypassCache: Bool = false) async throws -> T {
-        guard !TMDBConfig.apiKey.isEmpty else {
-            throw TMDBError.missingApiKey
+        if !bypassCache, let cached: T = await cache.get(endpoint) {
+            return cached
         }
 
-        // Check cache first (unless bypassed)
-        if !bypassCache {
-            let cacheStart = Date()
-            if let cached: T = await cache.get(endpoint) {
-                let cacheTime = Date().timeIntervalSince(cacheStart)
-                print("✅ Cache HIT for \(endpoint.path) in \(Int(cacheTime * 1000))ms")
-                return cached
+        let data = try await perform(endpoint, method: "GET")
+        let result: T = try decode(data, for: endpoint)
+        await cache.set(result, for: endpoint)
+        return result
+    }
+
+    func post<T: Codable, U: Encodable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
+        let data = try await perform(endpoint, method: "POST", body: try JSONEncoder().encode(body))
+        return try decode(data, for: endpoint)
+    }
+
+    func delete<T: Codable, U: Encodable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
+        let data = try await perform(endpoint, method: "DELETE", body: try JSONEncoder().encode(body))
+        return try decode(data, for: endpoint)
+    }
+
+    func delete<T: Codable>(endpoint: TMDBEndpoint) async throws -> T {
+        let data = try await perform(endpoint, method: "DELETE")
+        return try decode(data, for: endpoint)
+    }
+
+    // MARK: - Request Pipeline
+
+    private func decode<T: Decodable>(_ data: Data, for endpoint: TMDBEndpoint) throws -> T {
+        do {
+            return try decoder.decode(T.self, from: data)
+        } catch {
+            Log.network.error("Decoding \(String(describing: T.self), privacy: .public) failed for \(endpoint.path): \(String(describing: error))")
+            throw TMDBError.decodingError
+        }
+    }
+
+    private func currentCredentials() async -> TMDBCredentials {
+        let authorized = await MainActor.run { AuthManager.shared.authorizedV4AccessToken }
+        return TMDBCredentials(apiKey: TMDBConfig.apiKey, readToken: TMDBConfig.v4AccessToken, authorizedToken: authorized)
+    }
+
+    /// Sends a request and returns the body of a 2xx response. GET requests are retried
+    /// with backoff on rate limiting and server errors.
+    private func perform(_ endpoint: TMDBEndpoint, method: String, body: Data? = nil) async throws -> Data {
+        let credentials = await currentCredentials()
+        let (request, usedAuthorizedToken) = try Self.makeRequest(
+            path: endpoint.path, queryItems: endpoint.queryItems, method: method, body: body, credentials: credentials
+        )
+
+        var attempt = 0
+        while true {
+            let (data, response) = try await Self.apiSession.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw TMDBError.invalidResponse
             }
-            let cacheTime = Date().timeIntervalSince(cacheStart)
-            print("❌ Cache MISS for \(endpoint.path) (checked in \(Int(cacheTime * 1000))ms)")
-        }
-
-        let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
-        let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
-
-        var components = URLComponents(string: baseURL + path)
-        var queryItems: [URLQueryItem] = []
-        if version == .v3 {
-            queryItems.append(URLQueryItem(name: "api_key", value: TMDBConfig.apiKey))
-        }
-        queryItems.append(contentsOf: endpoint.queryItems)
-        components?.queryItems = queryItems.isEmpty ? nil : queryItems
-        
-        guard let url = components?.url else {
-            throw TMDBError.invalidURL
-        }
-        
-        var request = URLRequest(url: url)
-        // Use authorized v4 token if available, otherwise fall back to read-only token
-        let authorizedToken = await MainActor.run { AuthManager.shared.authorizedV4AccessToken }
-        let v4Token = authorizedToken ?? TMDBConfig.v4AccessToken
-        if !v4Token.isEmpty {
-            request.addValue("Bearer \(v4Token)", forHTTPHeaderField: "Authorization")
-        }
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw TMDBError.invalidResponse
-        }
-        
-        if !(200...299).contains(httpResponse.statusCode) {
-            if let str = String(data: data, encoding: .utf8) {
-                 print("API Error (\(httpResponse.statusCode)) for \(endpoint): \(str)")
+            if (200...299).contains(http.statusCode) {
+                return data
             }
-            // A 401 only means the authorized token expired if that token was the one sent;
-            // otherwise it's the read token, and clearing write credentials would be wrong.
-            if httpResponse.statusCode == 401 && version == .v4 && authorizedToken != nil {
+
+            let message = (try? decoder.decode(StatusResponse.self, from: data))?.statusMessage
+            Log.network.error("HTTP \(http.statusCode) for \(method, privacy: .public) \(endpoint.path): \(message ?? "no message")")
+
+            // Only the authorized token expiring should drop write access, not a bad read token
+            if http.statusCode == 401 && endpoint.version == .v4 && usedAuthorizedToken {
                 await MainActor.run {
                     AuthManager.shared.clearV4Credentials()
                 }
                 throw TMDBError.v4TokenExpired
             }
-            throw TMDBError.invalidResponse
-        }
 
-        do {
-            let result = try decoder.decode(T.self, from: data)
-            // Store in cache for future requests
-            await cache.set(result, for: endpoint)
-            return result
-        } catch {
-            print("Decoding error for \(endpoint): \(error)")
-            throw TMDBError.decodingError
-        }
-    }
-
-    func post<T: Codable, U: Encodable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
-        guard !TMDBConfig.apiKey.isEmpty else {
-            throw TMDBError.missingApiKey
-        }
-        
-        let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
-        let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
-
-        var components = URLComponents(string: baseURL + path)
-        var queryItems: [URLQueryItem] = []
-        if version == .v3 {
-            queryItems.append(URLQueryItem(name: "api_key", value: TMDBConfig.apiKey))
-        }
-        queryItems.append(contentsOf: endpoint.queryItems)
-        components?.queryItems = queryItems.isEmpty ? nil : queryItems
-        
-        guard let url = components?.url else {
-            throw TMDBError.invalidURL
-        }
-        
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        // Use authorized v4 token if available, otherwise fall back to read-only token
-        let v4Token = await MainActor.run { AuthManager.shared.authorizedV4AccessToken } ?? TMDBConfig.v4AccessToken
-        if !v4Token.isEmpty {
-            request.addValue("Bearer \(v4Token)", forHTTPHeaderField: "Authorization")
-        }
-        let bodyData = try JSONEncoder().encode(body)
-        request.httpBody = bodyData
-        
-        if let bodyString = String(data: bodyData, encoding: .utf8) {
-            print("TMDBService: POST to \(url.absoluteString) with body: \(bodyString)")
-        }
-        
-        let (data, response) = try await URLSession.shared.data(for: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw TMDBError.invalidResponse
-        }
-
-        if !(200...299).contains(httpResponse.statusCode) {
-            if let str = String(data: data, encoding: .utf8) {
-                 print("API Error Response (\(httpResponse.statusCode)): \(str)")
-                 // Try to decode status response for better error
-                 if let status = try? decoder.decode(StatusResponse.self, from: data) {
-                     throw TMDBError.apiError(status.statusMessage)
-                 }
+            let isRetryable = http.statusCode == 429 || http.statusCode >= 500
+            if method == "GET" && isRetryable && attempt < Self.maxRetries {
+                attempt += 1
+                try await Task.sleep(for: Self.retryDelay(for: http, attempt: attempt))
+                continue
             }
-            throw TMDBError.invalidResponse
-        }
-        
-        do {
-            return try decoder.decode(T.self, from: data)
-        } catch {
-            print("Decoding error for \(endpoint): \(error)")
-            throw TMDBError.decodingError
+
+            if http.statusCode == 429 {
+                throw TMDBError.rateLimited
+            }
+            throw TMDBError.http(status: http.statusCode, message: message)
         }
     }
-    
-    func delete<T: Codable, U: Encodable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
-        guard !TMDBConfig.apiKey.isEmpty else {
+
+    static func retryDelay(for response: HTTPURLResponse, attempt: Int) -> Duration {
+        if let header = response.value(forHTTPHeaderField: "Retry-After"), let seconds = Double(header) {
+            return .milliseconds(Int(min(seconds, 5) * 1000))
+        }
+        return .milliseconds(500 * (1 << (attempt - 1)))
+    }
+
+    /// Builds an authenticated TMDB request. Credentials go in the Authorization header
+    /// whenever a token is available; the v3 API key is only put in the URL as a fallback.
+    /// - Returns: The request, and whether the user's authorized v4 token was used.
+    static func makeRequest(
+        path: String,
+        queryItems: [URLQueryItem] = [],
+        method: String = "GET",
+        body: Data? = nil,
+        credentials: TMDBCredentials
+    ) throws -> (URLRequest, usedAuthorizedToken: Bool) {
+        let version: TMDBVersion = path.hasPrefix("/4/") ? .v4 : .v3
+        var allQueryItems = queryItems
+        var bearer: String?
+        var usedAuthorizedToken = false
+
+        switch version {
+        case .v4:
+            // User-specific v4 endpoints need the authorized token
+            if let authorized = credentials.authorizedToken, !authorized.isEmpty {
+                bearer = authorized
+                usedAuthorizedToken = true
+            } else if !credentials.readToken.isEmpty {
+                bearer = credentials.readToken
+            }
+        case .v3:
+            if !credentials.readToken.isEmpty {
+                bearer = credentials.readToken
+            } else if !credentials.apiKey.isEmpty {
+                allQueryItems.insert(URLQueryItem(name: "api_key", value: credentials.apiKey), at: 0)
+            }
+        }
+
+        guard bearer != nil || allQueryItems.contains(where: { $0.name == "api_key" }) else {
             throw TMDBError.missingApiKey
         }
 
-        let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
-        let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
-
-        var components = URLComponents(string: baseURL + path)
-        var queryItems: [URLQueryItem] = []
-        if version == .v3 {
-            queryItems.append(URLQueryItem(name: "api_key", value: TMDBConfig.apiKey))
-        }
-        queryItems.append(contentsOf: endpoint.queryItems)
-        components?.queryItems = queryItems.isEmpty ? nil : queryItems
-
+        var components = URLComponents(string: TMDBConfig.apiBaseURL)
+        components?.path = version == .v4 ? path : "/3" + path
+        components?.queryItems = allQueryItems.isEmpty ? nil : allQueryItems
         guard let url = components?.url else {
             throw TMDBError.invalidURL
         }
 
         var request = URLRequest(url: url)
-        request.httpMethod = "DELETE"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        let v4Token = await MainActor.run { AuthManager.shared.authorizedV4AccessToken } ?? TMDBConfig.v4AccessToken
-        if !v4Token.isEmpty {
-            request.addValue("Bearer \(v4Token)", forHTTPHeaderField: "Authorization")
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let bearer {
+            request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
         }
-        request.httpBody = try JSONEncoder().encode(body)
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw TMDBError.invalidResponse
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-
-        if !(200...299).contains(httpResponse.statusCode) {
-            if let str = String(data: data, encoding: .utf8) {
-                print("API Error Response (\(httpResponse.statusCode)): \(str)")
-                if let status = try? decoder.decode(StatusResponse.self, from: data) {
-                    throw TMDBError.apiError(status.statusMessage)
-                }
-            }
-            throw TMDBError.invalidResponse
-        }
-
-        do {
-            return try decoder.decode(T.self, from: data)
-        } catch {
-            print("Decoding error for \(endpoint): \(error)")
-            throw TMDBError.decodingError
-        }
-    }
-
-    func delete<T: Codable>(endpoint: TMDBEndpoint) async throws -> T {
-        guard !TMDBConfig.apiKey.isEmpty else {
-            throw TMDBError.missingApiKey
-        }
-        
-        let version = endpoint.path.hasPrefix("/4/") ? TMDBVersion.v4 : TMDBVersion.v3
-        let path = version == .v4 ? endpoint.path : "/3" + endpoint.path
-
-        var components = URLComponents(string: baseURL + path)
-        var queryItems: [URLQueryItem] = []
-        if version == .v3 {
-            queryItems.append(URLQueryItem(name: "api_key", value: TMDBConfig.apiKey))
-        }
-        queryItems.append(contentsOf: endpoint.queryItems)
-        components?.queryItems = queryItems.isEmpty ? nil : queryItems
-        
-        guard let url = components?.url else {
-            throw TMDBError.invalidURL
-        }
-        
-        var request = URLRequest(url: url)
-        request.httpMethod = "DELETE"
-        request.addValue("application/json", forHTTPHeaderField: "Content-Type")
-        // Use authorized v4 token if available, otherwise fall back to read-only token
-        let v4Token = await MainActor.run { AuthManager.shared.authorizedV4AccessToken } ?? TMDBConfig.v4AccessToken
-        if !v4Token.isEmpty {
-            request.addValue("Bearer \(v4Token)", forHTTPHeaderField: "Authorization")
-        }
-
-        let (data, response) = try await URLSession.shared.data(for: request)
-        
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw TMDBError.invalidResponse
-        }
-
-        if !(200...299).contains(httpResponse.statusCode) {
-            if let str = String(data: data, encoding: .utf8) {
-                 print("API Error Response (\(httpResponse.statusCode)): \(str)")
-                 // Try to decode status response for better error
-                 if let status = try? decoder.decode(StatusResponse.self, from: data) {
-                     throw TMDBError.apiError(status.statusMessage)
-                 }
-            }
-            throw TMDBError.invalidResponse
-        }
-        
-        do {
-            return try decoder.decode(T.self, from: data)
-        } catch {
-            print("Decoding error for \(endpoint): \(error)")
-            throw TMDBError.decodingError
-        }
+        return (request, usedAuthorizedToken)
     }
 
     // MARK: - Cache Management
@@ -485,9 +424,8 @@ actor TMDBService {
             await MainActor.run {
                 TMDBConfig.dynamicImageBaseURL = url
             }
-            print("✅ TMDB Configuration Fetched. Image Base URL: \(url)")
         } catch {
-            print("⚠️ Failed to fetch TMDB configuration: \(error)")
+            Log.network.error("Failed to fetch TMDB configuration: \(error.localizedDescription)")
         }
     }
 }
