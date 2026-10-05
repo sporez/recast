@@ -454,22 +454,12 @@ actor TMDBService {
 
     /// Invalidate all cached user-specific data (favorites, watchlists, lists)
     func invalidateUserCache() async {
-        await cache.invalidatePattern("account")
-        await cache.invalidatePattern("v4/account")
-        await cache.invalidatePattern("/4/list")
-        await cache.invalidatePattern("/list/")
+        await cache.invalidate(scope: .user)
     }
 
     /// Invalidate all discover lists (use after settings change or manual refresh)
     func invalidateDiscoverCache() async {
-        await cache.invalidatePattern("trending")
-        await cache.invalidatePattern("popular")
-        await cache.invalidatePattern("discover")
-        await cache.invalidatePattern("now_playing")
-        await cache.invalidatePattern("upcoming")
-        await cache.invalidatePattern("on_the_air")
-        await cache.invalidatePattern("airing_today")
-        await cache.invalidatePattern("top_rated")
+        await cache.invalidate(scope: .discover)
     }
 
     /// Clear all cached data

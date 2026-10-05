@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // MARK: - Cache Configuration
@@ -70,6 +71,37 @@ struct CacheConfiguration: Codable, Sendable {
     }
 }
 
+// MARK: - Cache Scope
+
+/// Groups cached endpoints so related entries can be invalidated together.
+/// Each scope is stored in its own subdirectory on disk.
+enum CacheScope: String, CaseIterable, Sendable {
+    /// Account-specific data (favorites, watchlists, lists)
+    case user
+    /// Discover feeds (trending, popular, now playing, etc.)
+    case discover
+    /// Everything else: details, credits, search, configuration
+    case content
+}
+
+extension TMDBEndpoint {
+    var cacheScope: CacheScope {
+        switch self {
+        case .accountFavoriteMovies, .accountFavoriteTV, .accountWatchlistMovies, .accountWatchlistTV,
+             .accountLists, .v4AccountLists, .v4ListDetails, .v3ListDetails, .v4Favorites, .v4Watchlist,
+             .v3AddToList, .markFavorite, .addToWatchlist, .rateMovie, .rateTV,
+             .accountStatesMovie, .accountStatesTV,
+             .v4UpdateItems, .v4RemoveItems, .v4ListItemStatus, .v4CreateList, .v4DeleteList:
+            return .user
+        case .trendingMovies, .trendingTV, .popularMovies, .popularTV, .topRatedMovies, .topRatedTV,
+             .nowPlayingMovies, .upcomingMovies, .onTheAirTV, .airingTodayTV, .discoverMovies, .discoverTV:
+            return .discover
+        default:
+            return .content
+        }
+    }
+}
+
 // MARK: - Cache Entry
 
 private struct CacheEntry: Codable {
@@ -82,12 +114,17 @@ private struct CacheEntry: Codable {
     }
 }
 
+private struct MemoryEntry {
+    let entry: CacheEntry
+    let scope: CacheScope
+}
+
 // MARK: - Cache Service
 
 actor CacheService {
     static let shared = CacheService()
 
-    private var memoryCache: [String: CacheEntry] = [:]
+    private var memoryCache: [String: MemoryEntry] = [:]
     private var configuration: CacheConfiguration
     private let diskCacheURL: URL
     private var cacheStats = CacheStats()
@@ -105,16 +142,26 @@ actor CacheService {
     }
 
     private init() {
-        self.configuration = CacheConfiguration.load()
-
-        // Create cache directory
         let cacheDir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        self.diskCacheURL = cacheDir.appendingPathComponent("TMDBCache", isDirectory: true)
+        self.init(directory: cacheDir.appendingPathComponent("TMDBCache", isDirectory: true),
+                  configuration: CacheConfiguration.load())
+    }
 
-        // Create directory if needed
-        try? FileManager.default.createDirectory(at: diskCacheURL, withIntermediateDirectories: true)
+    init(directory: URL, configuration: CacheConfiguration) {
+        self.configuration = configuration
+        self.diskCacheURL = directory
 
-        // Clean up expired entries on init
+        // Entries from before scoped storage used base64 filenames at the top level; drop them.
+        if let legacyFiles = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.isDirectoryKey]) {
+            for file in legacyFiles where (try? file.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory != true {
+                try? FileManager.default.removeItem(at: file)
+            }
+        }
+        for scope in CacheScope.allCases {
+            try? FileManager.default.createDirectory(at: directory.appendingPathComponent(scope.rawValue, isDirectory: true),
+                                                     withIntermediateDirectories: true)
+        }
+
         Task {
             await cleanupExpiredEntries()
         }
@@ -123,28 +170,28 @@ actor CacheService {
     // MARK: - Cache Operations
 
     func get<T: Codable & Sendable>(_ endpoint: TMDBEndpoint) async -> T? {
-        let key = cacheKey(for: endpoint)
+        let key = Self.cacheKey(for: endpoint)
         let ttl = configuration.ttl(for: endpoint)
 
         // Don't cache if TTL is 0
         guard ttl > 0 else { return nil }
 
         // Check memory cache first
-        if let entry = memoryCache[key], !entry.isExpired {
-            if let decoded = try? JSONDecoder().decode(T.self, from: entry.data) {
+        if let cached = memoryCache[key], !cached.entry.isExpired {
+            if let decoded = try? JSONDecoder().decode(T.self, from: cached.entry.data) {
                 cacheStats.hits += 1
                 return decoded
             }
         }
 
         // Check disk cache
-        let fileURL = diskCacheURL.appendingPathComponent(key)
+        let fileURL = fileURL(forKey: key, scope: endpoint.cacheScope)
         if let data = try? Data(contentsOf: fileURL),
            let entry = try? JSONDecoder().decode(CacheEntry.self, from: data),
            !entry.isExpired {
             if let decoded = try? JSONDecoder().decode(T.self, from: entry.data) {
                 // Restore to memory cache
-                memoryCache[key] = entry
+                memoryCache[key] = MemoryEntry(entry: entry, scope: endpoint.cacheScope)
                 cacheStats.diskReads += 1
                 cacheStats.hits += 1
                 return decoded
@@ -156,7 +203,7 @@ actor CacheService {
     }
 
     func set<T: Codable & Sendable>(_ value: T, for endpoint: TMDBEndpoint) async {
-        let key = cacheKey(for: endpoint)
+        let key = Self.cacheKey(for: endpoint)
         let ttl = configuration.ttl(for: endpoint)
 
         // Don't cache if TTL is 0
@@ -165,47 +212,36 @@ actor CacheService {
         guard let data = try? JSONEncoder().encode(value) else { return }
 
         let entry = CacheEntry(data: data, timestamp: Date(), ttl: ttl)
+        memoryCache[key] = MemoryEntry(entry: entry, scope: endpoint.cacheScope)
 
-        // Store in memory
-        memoryCache[key] = entry
-
-        // Store on disk asynchronously
-        Task.detached(priority: .utility) { [diskCacheURL] in
-            let fileURL = diskCacheURL.appendingPathComponent(key)
-            if let entryData = try? JSONEncoder().encode(entry) {
-                try? entryData.write(to: fileURL)
-            }
+        // Written on the actor so a later invalidate can't be overtaken by a pending write
+        if let entryData = try? JSONEncoder().encode(entry),
+           (try? entryData.write(to: fileURL(forKey: key, scope: endpoint.cacheScope), options: .atomic)) != nil {
+            cacheStats.diskWrites += 1
         }
-        cacheStats.diskWrites += 1
 
-        // Check memory cache size
-        await enforceMemoryLimit()
+        enforceMemoryLimit()
     }
 
     // MARK: - Cache Invalidation
 
     func invalidate(_ endpoint: TMDBEndpoint) async {
-        let key = cacheKey(for: endpoint)
+        let key = Self.cacheKey(for: endpoint)
         memoryCache.removeValue(forKey: key)
-
-        let fileURL = diskCacheURL.appendingPathComponent(key)
-        try? FileManager.default.removeItem(at: fileURL)
+        try? FileManager.default.removeItem(at: fileURL(forKey: key, scope: endpoint.cacheScope))
     }
 
-    func invalidatePattern(_ pattern: String) async {
-        // Invalidate all keys matching pattern (e.g., "account" for all account endpoints)
-        let matchingKeys = memoryCache.keys.filter { $0.contains(pattern) }
-        for key in matchingKeys {
-            memoryCache.removeValue(forKey: key)
-            let fileURL = diskCacheURL.appendingPathComponent(key)
-            try? FileManager.default.removeItem(at: fileURL)
-        }
+    func invalidate(scope: CacheScope) async {
+        memoryCache = memoryCache.filter { $0.value.scope != scope }
+        let directory = diskCacheURL.appendingPathComponent(scope.rawValue, isDirectory: true)
+        try? FileManager.default.removeItem(at: directory)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
     func invalidateAll() async {
-        memoryCache.removeAll()
-        try? FileManager.default.removeItem(at: diskCacheURL)
-        try? FileManager.default.createDirectory(at: diskCacheURL, withIntermediateDirectories: true)
+        for scope in CacheScope.allCases {
+            await invalidate(scope: scope)
+        }
         cacheStats = CacheStats()
     }
 
@@ -225,40 +261,59 @@ actor CacheService {
     }
 
     func getCacheSize() async -> (memory: Int, disk: Int) {
-        let memorySize = memoryCache.values.reduce(0) { $0 + $1.data.count }
+        let memorySize = memoryCache.values.reduce(0) { $0 + $1.entry.data.count }
         let diskSize = await getDiskCacheSize()
         return (memorySize, diskSize)
     }
 
     // MARK: - Private Helpers
 
-    private func cacheKey(for endpoint: TMDBEndpoint) -> String {
-        // Create a unique key based on endpoint path and query items
+    /// Readable key identifying an endpoint's response. Credentials are excluded so they never reach disk.
+    static func cacheKey(for endpoint: TMDBEndpoint) -> String {
         var key = endpoint.path
-        if !endpoint.queryItems.isEmpty {
-            let queryString = endpoint.queryItems
+        let queryItems = endpoint.queryItems.filter { !excludedQueryNames.contains($0.name) }
+        if !queryItems.isEmpty {
+            let queryString = queryItems
                 .sorted { $0.name < $1.name }
                 .map { "\($0.name)=\($0.value ?? "")" }
                 .joined(separator: "&")
             key += "?\(queryString)"
         }
-        // Hash for cleaner filenames
-        return key.data(using: .utf8)!.base64EncodedString()
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "+", with: "-")
+        return key
     }
 
-    private func enforceMemoryLimit() async {
-        let currentSize = memoryCache.values.reduce(0) { $0 + $1.data.count }
+    private static let excludedQueryNames: Set<String> = ["api_key", "session_id"]
+
+    /// Hashed so arbitrarily long keys (e.g. search queries) stay within filename limits.
+    static func fileName(forKey key: String) -> String {
+        SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func fileURL(forKey key: String, scope: CacheScope) -> URL {
+        diskCacheURL
+            .appendingPathComponent(scope.rawValue, isDirectory: true)
+            .appendingPathComponent(Self.fileName(forKey: key))
+    }
+
+    private func cacheFiles(includingPropertiesForKeys keys: [URLResourceKey]) -> [URL] {
+        CacheScope.allCases.flatMap { scope in
+            (try? FileManager.default.contentsOfDirectory(
+                at: diskCacheURL.appendingPathComponent(scope.rawValue, isDirectory: true),
+                includingPropertiesForKeys: keys)) ?? []
+        }
+    }
+
+    private func enforceMemoryLimit() {
+        let currentSize = memoryCache.values.reduce(0) { $0 + $1.entry.data.count }
 
         if currentSize > configuration.maxMemoryCacheSize {
             // Remove oldest entries until we're under the limit
-            let sorted = memoryCache.sorted { $0.value.timestamp < $1.value.timestamp }
+            let sorted = memoryCache.sorted { $0.value.entry.timestamp < $1.value.entry.timestamp }
             var removed = 0
 
-            for (key, entry) in sorted {
+            for (key, cached) in sorted {
                 memoryCache.removeValue(forKey: key)
-                removed += entry.data.count
+                removed += cached.entry.data.count
 
                 if currentSize - removed <= configuration.maxMemoryCacheSize {
                     break
@@ -269,17 +324,13 @@ actor CacheService {
 
     private func cleanupExpiredEntries() async {
         // Clean memory cache
-        let expiredKeys = memoryCache.filter { $0.value.isExpired }.map { $0.key }
+        let expiredKeys = memoryCache.filter { $0.value.entry.isExpired }.map { $0.key }
         for key in expiredKeys {
             memoryCache.removeValue(forKey: key)
         }
 
         // Clean disk cache
-        guard let files = try? FileManager.default.contentsOfDirectory(at: diskCacheURL, includingPropertiesForKeys: nil) else {
-            return
-        }
-
-        for file in files {
+        for file in cacheFiles(includingPropertiesForKeys: []) {
             if let data = try? Data(contentsOf: file),
                let entry = try? JSONDecoder().decode(CacheEntry.self, from: data),
                entry.isExpired {
@@ -295,9 +346,7 @@ actor CacheService {
         let diskSize = await getDiskCacheSize()
 
         if diskSize > configuration.maxDiskCacheSize {
-            guard let files = try? FileManager.default.contentsOfDirectory(at: diskCacheURL, includingPropertiesForKeys: [.contentModificationDateKey]) else {
-                return
-            }
+            let files = cacheFiles(includingPropertiesForKeys: [.contentModificationDateKey])
 
             // Sort by modification date (oldest first)
             let sortedFiles = files.sorted { file1, file2 in
@@ -319,11 +368,7 @@ actor CacheService {
     }
 
     private func getDiskCacheSize() async -> Int {
-        guard let files = try? FileManager.default.contentsOfDirectory(at: diskCacheURL, includingPropertiesForKeys: [.fileSizeKey]) else {
-            return 0
-        }
-
-        return files.reduce(0) { total, file in
+        cacheFiles(includingPropertiesForKeys: [.fileSizeKey]).reduce(0) { total, file in
             let fileSize = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             return total + fileSize
         }
