@@ -140,3 +140,124 @@ extension View {
         modifier(AuthErrorAlertModifier())
     }
 }
+
+// MARK: - Shared detail sections
+
+struct OverviewSection: View {
+    let text: String
+    /// Spoiler setting: redact visually and keep VoiceOver from reading it
+    let isHidden: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Overview")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text(text)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .lineSpacing(4)
+                .redacted(reason: isHidden ? .placeholder : [])
+                .accessibilityLabel(isHidden ? "Overview hidden to avoid spoilers" : text)
+        }
+    }
+}
+
+struct TrailerButton: View {
+    let video: Video?
+    @Binding var selectedURL: URL?
+
+    var body: some View {
+        if let url = video?.youtubeURL {
+            Button {
+                selectedURL = url
+            } label: {
+                HStack {
+                    Image(systemName: "play.circle.fill")
+                    Text("Watch Trailer")
+                }
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding()
+                .background(Color.blue)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
+        }
+    }
+}
+
+struct DetailActionButtons: View {
+    let onWhereToWatch: () -> Void
+    let onHideSpoilers: () -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 8) {
+            actionButton("Where to Watch", action: onWhereToWatch)
+            actionButton("Hide Spoilers", action: onHideSpoilers)
+        }
+    }
+
+    private func actionButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.caption.bold())
+                .foregroundStyle(.white)
+                .padding(.vertical, 8)
+                .frame(width: 140)
+                .background(Color.blue)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+    }
+}
+
+/// "More" toolbar menu: share plus IMDb, Wikipedia and website links.
+struct ExternalLinksMenu: View {
+    let mediaType: MediaType
+    let id: Int
+    /// nil until the details have loaded
+    let title: String?
+    let imdbId: String?
+    let homepage: String?
+    @Binding var selectedURL: URL?
+
+    var body: some View {
+        Menu {
+            ShareLink(item: TMDBConfig.webURL(for: mediaType, id: id)) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+
+            Divider()
+
+            if let title {
+                if let imdbId {
+                    link("Awards", systemImage: "trophy", url: "https://www.imdb.com/title/\(imdbId)/awards")
+                    link("Parental Guidance", systemImage: "exclamationmark.shield", url: "https://www.imdb.com/title/\(imdbId)/parentalguide")
+                    link("Technical Details", systemImage: "gearshape.2", url: "https://www.imdb.com/title/\(imdbId)/technical")
+                }
+
+                link("Wikipedia", systemImage: "book",
+                     url: "https://en.wikipedia.org/wiki/Special:Search?search=\(title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")
+
+                if let homepage, !homepage.isEmpty {
+                    link("Website", systemImage: "safari", url: homepage)
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .foregroundStyle(.white)
+        }
+        .accessibilityLabel("More")
+    }
+
+    @ViewBuilder
+    private func link(_ label: String, systemImage: String, url: String) -> some View {
+        if let url = URL(string: url) {
+            Button {
+                selectedURL = url
+            } label: {
+                Label(label, systemImage: systemImage)
+            }
+        }
+    }
+}

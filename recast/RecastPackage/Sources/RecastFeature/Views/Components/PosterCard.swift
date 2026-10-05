@@ -126,7 +126,7 @@ struct PosterCard: View {
                 Label("Add to List", systemImage: "text.badge.plus")
             }
             
-            ShareLink(item: URL(string: "https://www.themoviedb.org/\(type.rawValue)/\(id)")!) {
+            ShareLink(item: TMDBConfig.webURL(for: type, id: id)) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
         }

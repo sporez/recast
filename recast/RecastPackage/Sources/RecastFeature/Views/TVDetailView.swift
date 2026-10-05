@@ -7,7 +7,6 @@ struct TVDetailView: View {
     @Bindable private var settings = SettingsStore.shared
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
-    @State private var showRatingSheet = false
     @State private var showLoginSheet = false
     
     init(id: Int) {
@@ -45,33 +44,9 @@ struct TVDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
                         
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Overview")
-                                .font(.headline)
-                            Text(show.overview)
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                                .lineSpacing(4)
-                                .redacted(reason: settings.spoilers.hideSummaries ? .placeholder : [])
-                                .accessibilityLabel(settings.spoilers.hideSummaries ? "Overview hidden to avoid spoilers" : show.overview)
-                        }
+                        OverviewSection(text: show.overview, isHidden: settings.spoilers.hideSummaries)
                         
-                        if let trailer = viewModel.bestTrailer, let url = trailer.youtubeURL {
-                            Button {
-                                safariURL = url
-                            } label: {
-                                HStack {
-                                    Image(systemName: "play.circle.fill")
-                                    Text("Watch Trailer")
-                                }
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(Color.blue)
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                            }
-                        }
+                        TrailerButton(video: viewModel.bestTrailer, selectedURL: $safariURL)
                         
                         if !viewModel.videos.isEmpty {
                             VideoGalleryView(videos: viewModel.videos, selectedVideoURL: $safariURL)
@@ -93,31 +68,10 @@ struct TVDetailView: View {
                             
                             Spacer()
                             
-                            VStack(alignment: .trailing, spacing: 8) {
-                                Button {
-                                    showWatchProviders = true
-                                } label: {
-                                    Text("Where to Watch")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(.white)
-                                        .padding(.vertical, 8)
-                                        .frame(width: 140)
-                                        .background(Color.blue)
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }
-                                
-                                Button {
-                                    showSpoilerSettings = true
-                                } label: {
-                                    Text("Hide Spoilers")
-                                        .font(.caption.bold())
-                                        .foregroundStyle(.white)
-                                        .padding(.vertical, 8)
-                                        .frame(width: 140)
-                                        .background(Color.blue)
-                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                }
-                            }
+                            DetailActionButtons(
+                                onWhereToWatch: { showWatchProviders = true },
+                                onHideSpoilers: { showSpoilerSettings = true }
+                            )
                         }
                         
                         // Seasons
@@ -188,53 +142,14 @@ struct TVDetailView: View {
                         showLoginSheet = true
                     }
 
-                    Menu {
-                        ShareLink(item: URL(string: "https://www.themoviedb.org/tv/\(id)")!) {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                        }
-
-                        Divider()
-
-                        if let show = viewModel.show {
-                            if let imdbId = show.imdbId {
-                                Button {
-                                    safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/awards")
-                                } label: {
-                                    Label("Awards", systemImage: "trophy")
-                                }
-
-                                Button {
-                                    safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/parentalguide")
-                                } label: {
-                                    Label("Parental Guidance", systemImage: "exclamationmark.shield")
-                                }
-
-                                Button {
-                                    safariURL = URL(string: "https://www.imdb.com/title/\(imdbId)/technical")
-                                } label: {
-                                    Label("Technical Details", systemImage: "gearshape.2")
-                                }
-                            }
-
-                            Button {
-                                safariURL = URL(string: "https://en.wikipedia.org/wiki/Special:Search?search=\(show.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")")
-                            } label: {
-                                Label("Wikipedia", systemImage: "book")
-                            }
-
-                            if let homepage = show.homepage, let url = URL(string: homepage) {
-                                Button {
-                                    safariURL = url
-                                } label: {
-                                    Label("Website", systemImage: "safari")
-                                }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityLabel("More")
+                    ExternalLinksMenu(
+                        mediaType: .tv,
+                        id: id,
+                        title: viewModel.show?.name,
+                        imdbId: viewModel.show?.imdbId,
+                        homepage: viewModel.show?.homepage,
+                        selectedURL: $safariURL
+                    )
                 }
             }
         }

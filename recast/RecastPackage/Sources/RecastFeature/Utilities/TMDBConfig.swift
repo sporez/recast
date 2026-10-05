@@ -84,6 +84,12 @@ struct TMDBConfig {
         return URL(string: "\(imageBaseURL)\(size.rawValue)\(pathWithSlash)")
     }
     
+    /// Public TMDB page for sharing.
+    static func webURL(for type: MediaType, id: Int) -> URL {
+        let path = type == .tv ? "tv" : "movie"
+        return URL(string: "https://www.themoviedb.org/\(path)/\(id)")!
+    }
+
     enum ImageSize: String {
         case w92, w154, w185, w342, w500, w780, w1280, original
     }
