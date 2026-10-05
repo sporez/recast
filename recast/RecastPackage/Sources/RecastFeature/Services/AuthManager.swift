@@ -45,6 +45,8 @@ public final class AuthManager: NSObject {
     @ObservationIgnored private let v4AccessTokenKey = "tmdb_v4_access_token"
     @ObservationIgnored private let v4AccountIdKey = "tmdb_v4_account_id"
     @ObservationIgnored private let redirectScheme = "recast"
+    /// Profile cached so account features (ids, lists) work when launching offline
+    @ObservationIgnored private let cachedUserKey = "tmdb_current_user"
     /// Retained while the web sign-in sheet is on screen
     @ObservationIgnored private var webAuthSession: ASWebAuthenticationSession?
 
@@ -70,6 +72,9 @@ public final class AuthManager: NSObject {
     private func checkLoginStatus() {
         if let sessionId = keychain.read(service: sessionKey, account: "tmdb"), !sessionId.isEmpty {
             isAuthenticated = true
+            if let data = UserDefaults.standard.data(forKey: cachedUserKey) {
+                currentUser = try? JSONDecoder().decode(TMDBUser.self, from: data)
+            }
             Task {
                 await fetchUserDetails()
             }
@@ -129,9 +134,11 @@ public final class AuthManager: NSObject {
         isAuthenticated = false
         hasV4WriteAccess = false
         currentUser = nil
+        UserDefaults.standard.removeObject(forKey: cachedUserKey)
         Task {
-            await revokeOnServer(sessionId: sessionId, v4Token: v4Token)
+            // Clear local data first; the revoke can take a while (or fail) when offline
             await TMDBService.shared.invalidateUserCache()
+            await revokeOnServer(sessionId: sessionId, v4Token: v4Token)
         }
     }
 
@@ -267,6 +274,7 @@ public final class AuthManager: NSObject {
             
             let user = try JSONDecoder().decode(TMDBUser.self, from: data)
             self.currentUser = user
+            UserDefaults.standard.set(data, forKey: cachedUserKey)
         } catch {
             Log.auth.error("Error fetching user details: \(error.localizedDescription)")
         }

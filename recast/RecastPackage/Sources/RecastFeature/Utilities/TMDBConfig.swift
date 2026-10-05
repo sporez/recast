@@ -35,7 +35,10 @@ struct TMDBConfig {
             }
         }
 
-        credentialCache.withLock { $0[key] = value }
+        // Don't remember "missing": the read may have failed transiently (e.g. before first unlock)
+        if !value.isEmpty {
+            credentialCache.withLock { $0[key] = value }
+        }
         return value
     }
 
@@ -43,10 +46,13 @@ struct TMDBConfig {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             keychain.delete(service: key, account: keychainAccount)
+            UserDefaults.standard.removeObject(forKey: key)
+        } else if keychain.save(trimmed, service: key, account: keychainAccount) {
+            UserDefaults.standard.removeObject(forKey: key)
         } else {
-            keychain.save(trimmed, service: key, account: keychainAccount)
+            // Better than losing what the user typed; it moves to the Keychain on a later launch
+            UserDefaults.standard.set(trimmed, forKey: key)
         }
-        UserDefaults.standard.removeObject(forKey: key)
         credentialCache.withLock { $0[key] = trimmed }
     }
 

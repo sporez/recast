@@ -315,12 +315,13 @@ actor TMDBService {
     /// with backoff on rate limiting and server errors.
     private func perform(_ endpoint: TMDBEndpoint, method: String, body: Data? = nil) async throws -> Data {
         let credentials = await currentCredentials()
-        let (request, usedAuthorizedToken) = try Self.makeRequest(
-            path: endpoint.path, queryItems: endpoint.queryItems, method: method, body: body, credentials: credentials
-        )
-
+        var preferApiKey = false
         var attempt = 0
         while true {
+            let (request, usedAuthorizedToken) = try Self.makeRequest(
+                path: endpoint.path, queryItems: endpoint.queryItems, method: method, body: body,
+                credentials: credentials, preferApiKey: preferApiKey
+            )
             let (data, response) = try await Self.apiSession.data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 throw TMDBError.invalidResponse
@@ -338,6 +339,13 @@ actor TMDBService {
                     AuthManager.shared.clearV4Credentials()
                 }
                 throw TMDBError.v4TokenExpired
+            }
+
+            // A mistyped or revoked read token shouldn't break v3 calls when a valid API key is set
+            if http.statusCode == 401 && endpoint.version == .v3 && !preferApiKey
+                && !credentials.readToken.isEmpty && !credentials.apiKey.isEmpty {
+                preferApiKey = true
+                continue
             }
 
             let isRetryable = http.statusCode == 429 || http.statusCode >= 500
@@ -369,7 +377,8 @@ actor TMDBService {
         queryItems: [URLQueryItem] = [],
         method: String = "GET",
         body: Data? = nil,
-        credentials: TMDBCredentials
+        credentials: TMDBCredentials,
+        preferApiKey: Bool = false
     ) throws -> (URLRequest, usedAuthorizedToken: Bool) {
         let version: TMDBVersion = path.hasPrefix("/4/") ? .v4 : .v3
         var allQueryItems = queryItems
@@ -386,7 +395,7 @@ actor TMDBService {
                 bearer = credentials.readToken
             }
         case .v3:
-            if !credentials.readToken.isEmpty {
+            if !credentials.readToken.isEmpty && !(preferApiKey && !credentials.apiKey.isEmpty) {
                 bearer = credentials.readToken
             } else if !credentials.apiKey.isEmpty {
                 allQueryItems.insert(URLQueryItem(name: "api_key", value: credentials.apiKey), at: 0)
@@ -400,6 +409,9 @@ actor TMDBService {
         var components = URLComponents(string: TMDBConfig.apiBaseURL)
         components?.path = version == .v4 ? path : "/3" + path
         components?.queryItems = allQueryItems.isEmpty ? nil : allQueryItems
+        // URLComponents leaves '+' unescaped and TMDB reads it as a space ("c++" -> "c  ")
+        let encodedQuery = components?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        components?.percentEncodedQuery = encodedQuery
         guard let url = components?.url else {
             throw TMDBError.invalidURL
         }
