@@ -41,20 +41,18 @@ struct AccountView: View {
                     Section {
                         VStack(spacing: 12) {
                             // Avatar
-                            AsyncImage(url: authManager.currentUser?.avatarUrl) { phase in
-                                if let image = phase.image {
-                                    image
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: 100, height: 100)
-                                        .clipShape(Circle())
-                                } else {
-                                    Image(systemName: "person.crop.circle.fill")
-                                        .resizable()
-                                        .scaledToFit()
-                                        .foregroundStyle(.gray)
-                                        .frame(width: 100, height: 100)
-                                }
+                            CachedAsyncImage(url: authManager.currentUser?.avatarUrl) { image in
+                                image
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 100, height: 100)
+                                    .clipShape(Circle())
+                            } placeholder: {
+                                Image(systemName: "person.crop.circle.fill")
+                                    .resizable()
+                                    .scaledToFit()
+                                    .foregroundStyle(.gray)
+                                    .frame(width: 100, height: 100)
                             }
 
                             // Name and username

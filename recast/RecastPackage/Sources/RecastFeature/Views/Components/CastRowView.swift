@@ -15,16 +15,14 @@ struct CastRowView: View {
                     ForEach(cast) { member in
                         NavigationLink(value: MediaDestination.person(member.id)) {
                             VStack {
-                                AsyncImage(url: TMDBConfig.imageURL(path: member.profilePath, size: .w185)) { phase in
-                                    if let image = phase.image {
-                                        image
-                                            .resizable()
-                                            .aspectRatio(contentMode: .fill)
-                                    } else {
-                                        Circle()
-                                            .fill(Color(uiColor: .systemGray5))
-                                            .overlay(Image(systemName: "person.fill").foregroundStyle(.secondary))
-                                    }
+                                CachedAsyncImage(url: TMDBConfig.imageURL(path: member.profilePath, size: .w185)) { image in
+                                    image
+                                        .resizable()
+                                        .aspectRatio(contentMode: .fill)
+                                } placeholder: {
+                                    Circle()
+                                        .fill(Color(uiColor: .systemGray5))
+                                        .overlay(Image(systemName: "person.fill").foregroundStyle(.secondary))
                                 }
                                 .frame(width: 80, height: 80)
                                 .clipShape(Circle())

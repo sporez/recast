@@ -18,15 +18,13 @@ struct VideoGalleryView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 ZStack {
-                                    AsyncImage(url: video.thumbnailURL) { phase in
-                                        if let image = phase.image {
-                                            image
-                                                .resizable()
-                                                .aspectRatio(contentMode: .fill)
-                                        } else {
-                                            Rectangle()
-                                                .fill(Color.gray.opacity(0.3))
-                                        }
+                                    CachedAsyncImage(url: video.thumbnailURL) { image in
+                                        image
+                                            .resizable()
+                                            .aspectRatio(contentMode: .fill)
+                                    } placeholder: {
+                                        Rectangle()
+                                            .fill(Color.gray.opacity(0.3))
                                     }
                                     .frame(width: 200, height: 113) // 16:9 ratio
                                     .clipShape(RoundedRectangle(cornerRadius: 8))

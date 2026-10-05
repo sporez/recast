@@ -14,12 +14,10 @@ struct SeasonDetailView: View {
                 if let season = viewModel.season {
                     // Header
                     HStack(alignment: .top, spacing: 16) {
-                        AsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { phase in
-                            if let image = phase.image {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            } else {
-                                Rectangle().fill(Color.gray.opacity(0.3))
-                            }
+                        CachedAsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { image in
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } placeholder: {
+                            Rectangle().fill(Color.gray.opacity(0.3))
                         }
                         .frame(width: 100, height: 150)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -96,13 +94,11 @@ struct EpisodeRowView: View {
                                     .foregroundStyle(.secondary)
                             }
                     } else {
-                        AsyncImage(url: TMDBConfig.imageURL(path: episode.stillPath, size: .w342)) { phase in
-                            if let image = phase.image {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            } else {
-                                Rectangle().fill(Color.gray.opacity(0.3))
-                                    .overlay(Image(systemName: "photo").foregroundStyle(.secondary))
-                            }
+                        CachedAsyncImage(url: TMDBConfig.imageURL(path: episode.stillPath, size: .w342)) { image in
+                            image.resizable().aspectRatio(contentMode: .fill)
+                        } placeholder: {
+                            Rectangle().fill(Color.gray.opacity(0.3))
+                                .overlay(Image(systemName: "photo").foregroundStyle(.secondary))
                         }
                     }
                 }

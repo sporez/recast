@@ -129,12 +129,10 @@ struct TVDetailView: View {
                                         ForEach(seasons) { season in
                                             NavigationLink(destination: SeasonDetailView(seriesId: show.id, seasonNumber: season.seasonNumber, seriesTitle: show.name, spoilerSettings: spoilerSettings)) {
                                                 VStack {
-                                                    AsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { phase in
-                                                        if let image = phase.image {
-                                                            image.resizable().aspectRatio(contentMode: .fill)
-                                                        } else {
-                                                            Rectangle().fill(.gray.opacity(0.3))
-                                                        }
+                                                    CachedAsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { image in
+                                                        image.resizable().aspectRatio(contentMode: .fill)
+                                                    } placeholder: {
+                                                        Rectangle().fill(.gray.opacity(0.3))
                                                     }
                                                     .frame(width: 100, height: 150)
                                                     .clipShape(RoundedRectangle(cornerRadius: 8))

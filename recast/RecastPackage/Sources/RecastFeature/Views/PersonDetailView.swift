@@ -18,14 +18,12 @@ struct PersonDetailView: View {
                     HStack(alignment: .top, spacing: 16) {
                         if let profilePath = person.profilePath, 
                            let url = TMDBConfig.imageURL(path: profilePath, size: .w500) {
-                            AsyncImage(url: url) { phase in
-                                if let image = phase.image {
-                                    image
-                                        .resizable()
-                                        .aspectRatio(contentMode: .fill)
-                                } else {
-                                    Color.gray.opacity(0.3)
-                                }
+                            CachedAsyncImage(url: url) { image in
+                                image
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fill)
+                            } placeholder: {
+                                Color.gray.opacity(0.3)
                             }
                             .frame(width: 120, height: 180)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -97,14 +95,12 @@ struct PersonDetailView: View {
                                             VStack(alignment: .leading, spacing: 8) {
                                                 if let posterPath = credit.posterPath,
                                                    let url = TMDBConfig.imageURL(path: posterPath) {
-                                                    AsyncImage(url: url) { phase in
-                                                        if let image = phase.image {
-                                                            image
-                                                                .resizable()
-                                                                .aspectRatio(contentMode: .fill)
-                                                        } else {
-                                                            Color.gray.opacity(0.3)
-                                                        }
+                                                    CachedAsyncImage(url: url) { image in
+                                                        image
+                                                            .resizable()
+                                                            .aspectRatio(contentMode: .fill)
+                                                    } placeholder: {
+                                                        Color.gray.opacity(0.3)
                                                     }
                                                     .frame(width: 100, height: 150)
                                                     .clipShape(RoundedRectangle(cornerRadius: 8))

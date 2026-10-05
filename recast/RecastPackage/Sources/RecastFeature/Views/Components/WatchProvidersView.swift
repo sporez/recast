@@ -23,12 +23,10 @@ struct WatchProvidersView: View {
                     // Header visual
                     if let posterPath {
                          HStack(spacing: 16) {
-                            AsyncImage(url: TMDBConfig.imageURL(path: posterPath, size: .w154)) { phase in
-                                if let image = phase.image {
-                                    image.resizable().aspectRatio(contentMode: .fit)
-                                } else {
-                                    Rectangle().fill(.gray.opacity(0.3))
-                                }
+                            CachedAsyncImage(url: TMDBConfig.imageURL(path: posterPath, size: .w154)) { image in
+                                image.resizable().aspectRatio(contentMode: .fit)
+                            } placeholder: {
+                                Rectangle().fill(.gray.opacity(0.3))
                             }
                             .frame(width: 80, height: 120)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -102,12 +100,10 @@ struct ProviderSection: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 60, maximum: 70), spacing: 16, alignment: .top)], spacing: 24) {
                     ForEach(providers) { provider in
                         VStack(spacing: 4) {
-                            AsyncImage(url: TMDBConfig.imageURL(path: provider.logoPath, size: .w92)) { phase in
-                                if let image = phase.image {
-                                    image.resizable().aspectRatio(contentMode: .fit)
-                                } else {
-                                    Color.gray.opacity(0.1)
-                                }
+                            CachedAsyncImage(url: TMDBConfig.imageURL(path: provider.logoPath, size: .w92)) { image in
+                                image.resizable().aspectRatio(contentMode: .fit)
+                            } placeholder: {
+                                Color.gray.opacity(0.1)
                             }
                             .frame(width: 50, height: 50)
                             .clipShape(RoundedRectangle(cornerRadius: 12))

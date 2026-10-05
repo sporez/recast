@@ -1,7 +1,5 @@
 import SwiftUI
 
-import SwiftUI
-
 struct DetailHeaderView: View {
     let title: String
     let backdropPath: String?
@@ -13,21 +11,23 @@ struct DetailHeaderView: View {
     
     var body: some View {
         ZStack(alignment: .bottom) {
-            // Backdrop
-            AsyncImage(url: TMDBConfig.imageURL(path: backdropPath, size: .original)) { phase in
-                if let image = phase.image {
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(width: UIScreen.main.bounds.width, height: 400)
-                        .clipped()
-                } else {
-                    Rectangle()
-                        .fill(Color(uiColor: .systemGray6))
-                        .frame(width: UIScreen.main.bounds.width, height: 400)
+            // Backdrop: a flexible clear frame sized by the container, with the image
+            // filling it, works for any width (iPad, Split View, landscape)
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: 400)
+                .overlay {
+                    CachedAsyncImage(url: TMDBConfig.imageURL(path: backdropPath, size: .w1280)) { image in
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        Rectangle()
+                            .fill(Color(uiColor: .systemGray6))
+                    }
                 }
-            }
-            .frame(width: UIScreen.main.bounds.width, height: 400)
+                .clipped()
+                .accessibilityHidden(true)
             
             // Gradient Overlay
             LinearGradient(
@@ -39,20 +39,20 @@ struct DetailHeaderView: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .frame(width: UIScreen.main.bounds.width, height: 400)
+            .frame(maxWidth: .infinity)
+            .frame(height: 400)
+            .accessibilityHidden(true)
             
             // Content
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .bottom, spacing: 16) {
                     // Poster
-                    AsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { phase in
-                        if let image = phase.image {
-                            image
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                        } else {
-                            Rectangle().fill(.gray)
-                        }
+                    CachedAsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { image in
+                        image
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        Rectangle().fill(.gray)
                     }
                     .frame(width: 100, height: 150)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -91,7 +91,7 @@ struct DetailHeaderView: View {
             }
             .padding(.horizontal)
             .padding(.bottom, 20)
-            .frame(width: UIScreen.main.bounds.width, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(height: 400)
     }

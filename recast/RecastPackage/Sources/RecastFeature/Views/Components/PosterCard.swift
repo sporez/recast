@@ -39,10 +39,13 @@ struct PosterCard: View {
                         .resizable()
                         .aspectRatio(contentMode: .fill)
                 } placeholder: {
+                    // Static icon rather than a spinner, which would spin forever if the image fails
                     Rectangle()
                         .fill(.ultraThinMaterial)
                         .overlay {
-                            ProgressView()
+                            Image(systemName: type == .tv ? "tv" : "film")
+                                .font(.title2)
+                                .foregroundStyle(.tertiary)
                         }
                 }
                 .modifier(CardFrameModifier(fixedWidth: fixedWidth))
