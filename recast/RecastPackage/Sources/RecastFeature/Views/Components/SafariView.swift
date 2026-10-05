@@ -11,3 +11,8 @@ struct SafariView: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {
     }
 }
+
+// Helper to make URL Identifiable for sheet
+extension URL: @retroactive Identifiable {
+    public var id: String { absoluteString }
+}
