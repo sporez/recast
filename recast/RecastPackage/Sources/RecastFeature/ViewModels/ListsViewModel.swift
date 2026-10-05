@@ -44,7 +44,7 @@ class ListsViewModel: ObservableObject {
                                     .sorted(by: { $0.id > $1.id })
                     return .favorites(combined)
                 } catch {
-                    print("ListsViewModel: Favorites fetch failed: \(error)")
+                    Log.data.error("ListsViewModel: Favorites fetch failed: \(error.localizedDescription)")
                     return nil
                 }
             }
@@ -59,7 +59,7 @@ class ListsViewModel: ObservableObject {
                                     .sorted(by: { $0.id > $1.id })
                     return .watchlist(combined)
                 } catch {
-                    print("ListsViewModel: Watchlist fetch failed: \(error)")
+                    Log.data.error("ListsViewModel: Watchlist fetch failed: \(error.localizedDescription)")
                     return nil
                 }
             }
@@ -76,7 +76,7 @@ class ListsViewModel: ObservableObject {
                             let mappedList = TMDBList(id: v3List.id, name: v3List.name, description: v3List.description ?? "", posterPath: v3List.posterPath, backdropPath: nil, itemCount: v3List.itemCount, averageRating: nil, runtime: nil, isPublic: true)
                             results.append((list: mappedList, items: detail.items))
                         } catch {
-                            print("ListsViewModel: Failed to fetch detail for v3 list \(v3List.name): \(error)")
+                            Log.data.error("ListsViewModel: Failed to fetch detail for v3 list \(v3List.name): \(error.localizedDescription)")
                             // Still add the list header even if items fail
                             let mappedList = TMDBList(id: v3List.id, name: v3List.name, description: v3List.description ?? "", posterPath: v3List.posterPath, backdropPath: nil, itemCount: v3List.itemCount, averageRating: nil, runtime: nil, isPublic: true)
                             results.append((list: mappedList, items: []))
@@ -84,7 +84,7 @@ class ListsViewModel: ObservableObject {
                     }
                     return .custom(results)
                 } catch {
-                    print("ListsViewModel: v3 Custom Lists fetch failed: \(error)")
+                    Log.data.error("ListsViewModel: v3 Custom Lists fetch failed: \(error.localizedDescription)")
                     return nil
                 }
             }

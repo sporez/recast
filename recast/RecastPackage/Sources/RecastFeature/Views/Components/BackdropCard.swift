@@ -36,10 +36,8 @@ struct BackdropCard: View {
             return url
         }
         if let posterPath, let url = TMDBConfig.imageURL(path: posterPath, size: .w500) {
-            print("BackdropCard: Using poster fallback for '\(title)' - poster: \(posterPath)")
             return url
         }
-        print("BackdropCard: NO IMAGE for '\(title)' - backdrop: \(backdropPath ?? "nil"), poster: \(posterPath ?? "nil")")
         return nil
     }
 

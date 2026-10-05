@@ -30,7 +30,7 @@ class AddToListViewModel: ObservableObject {
                 self.isFavorite = states.favorite
                 self.isWatchlist = states.watchlist
             } catch {
-                print("Error loading account states: \(error)")
+                Log.data.error("Error loading account states: \(error.localizedDescription)")
             }
         }
         
@@ -40,7 +40,7 @@ class AddToListViewModel: ObservableObject {
                 let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
                 self.customLists = response.results
             } catch {
-                print("Error loading v4 lists: \(error)")
+                Log.data.error("Error loading v4 lists: \(error.localizedDescription)")
             }
         }
         isLoading = false
@@ -93,7 +93,7 @@ class AddToListViewModel: ObservableObject {
             isLoading = false
             return true
         } catch {
-            print("Error adding to list: \(error)")
+            Log.data.error("Error adding to list: \(error.localizedDescription)")
             self.error = error.localizedDescription
             isLoading = false
             return false

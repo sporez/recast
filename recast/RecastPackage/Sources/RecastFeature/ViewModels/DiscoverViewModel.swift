@@ -82,7 +82,7 @@ class DiscoverViewModel: ObservableObject {
                 let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId), bypassCache: bypassCache)
                 customListsMetadata = response.results
             } catch {
-                print("Failed to fetch custom lists metadata: \(error)")
+                Log.data.error("Failed to fetch custom lists metadata: \(error.localizedDescription)")
             }
         }
 
@@ -167,7 +167,7 @@ class DiscoverViewModel: ObservableObject {
                 return nil
             }
         } catch {
-            print("Failed to fetch section \(listDef.title): \(error)")
+            Log.data.error("Failed to fetch section \(listDef.title): \(error.localizedDescription)")
             return nil
         }
     }
@@ -223,7 +223,7 @@ class DiscoverViewModel: ObservableObject {
                 showSubtitle: showDates
             )
         } catch {
-            print("Failed to fetch mixed section \(listDef.title): \(error)")
+            Log.data.error("Failed to fetch mixed section \(listDef.title): \(error.localizedDescription)")
             return nil
         }
     }
@@ -254,7 +254,7 @@ class DiscoverViewModel: ObservableObject {
                 showSubtitle: showDates
             )
         } catch {
-            print("Failed to fetch custom list \(listName): \(error)")
+            Log.data.error("Failed to fetch custom list \(listName): \(error.localizedDescription)")
             return nil
         }
     }

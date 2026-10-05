@@ -103,7 +103,7 @@ class TVDetailViewModel: ObservableObject {
                 self.userRating = nil
             }
         } catch {
-            print("Error loading account states: \(error)")
+            Log.data.error("Error loading account states: \(error.localizedDescription)")
         }
     }
     
@@ -118,7 +118,7 @@ class TVDetailViewModel: ObservableObject {
                 let v4Response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
                 allLists.append(contentsOf: v4Response.results)
             } catch {
-                print("Error loading v4 custom lists: \(error)")
+                Log.data.error("Error loading v4 custom lists: \(error.localizedDescription)")
             }
         }
 
@@ -131,7 +131,7 @@ class TVDetailViewModel: ObservableObject {
                 }
             }
         } catch {
-            print("Error loading v3 custom lists: \(error)")
+            Log.data.error("Error loading v3 custom lists: \(error.localizedDescription)")
         }
 
         self.customLists = allLists
@@ -199,12 +199,12 @@ class TVDetailViewModel: ObservableObject {
                 endpoint: .v4UpdateItems(listId: list.id),
                 body: V4UpdateItemsRequest(items: [V4ListItemRequest(mediaType: "tv", mediaId: id)])
             )
-            print("Successfully added TV show to list \(list.name)")
+            Log.data.debug("Successfully added TV show to list \(list.name)")
             await TMDBService.shared.invalidateUserCache()
             listsContainingItem.insert(list.id)
             successMessage = "Added to \(list.name)"
         } catch {
-            print("Add TV show to list failed: \(error)")
+            Log.data.error("Add TV show to list failed: \(error.localizedDescription)")
             self.error = "Failed to add to \(list.name)"
         }
     }
@@ -215,12 +215,12 @@ class TVDetailViewModel: ObservableObject {
                 endpoint: .v4RemoveItems(listId: list.id),
                 body: V4UpdateItemsRequest(items: [V4ListItemRequest(mediaType: "tv", mediaId: id)])
             )
-            print("Successfully removed TV show from list \(list.name)")
+            Log.data.debug("Successfully removed TV show from list \(list.name)")
             await TMDBService.shared.invalidateUserCache()
             listsContainingItem.remove(list.id)
             successMessage = "Removed from \(list.name)"
         } catch {
-            print("Remove TV show from list failed: \(error)")
+            Log.data.error("Remove TV show from list failed: \(error.localizedDescription)")
             self.error = "Failed to remove from \(list.name)"
         }
     }

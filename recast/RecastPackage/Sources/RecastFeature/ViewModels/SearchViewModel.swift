@@ -55,7 +55,7 @@ class SearchViewModel: ObservableObject {
                     collections.append(DiscoveryCollection(id: title, title: title, items: items))
                 }
             } catch {
-                print("Failed to fetch suggestion \(title): \(error)")
+                Log.data.error("Failed to fetch suggestion \(title): \(error.localizedDescription)")
             }
         }
         

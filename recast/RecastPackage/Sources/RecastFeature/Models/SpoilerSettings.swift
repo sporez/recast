@@ -31,7 +31,7 @@ struct SpoilerSettings: Codable, Equatable {
         do {
             return try JSONDecoder().decode(SpoilerSettings.self, from: data)
         } catch {
-            print("Failed to decode global spoiler settings: \(error)")
+            Log.settings.error("Failed to decode global spoiler settings: \(error.localizedDescription)")
             return SpoilerSettings()
         }
     }
@@ -41,7 +41,7 @@ struct SpoilerSettings: Codable, Equatable {
             let data = try JSONEncoder().encode(self)
             defaults.set(data, forKey: SpoilerSettings.key)
         } catch {
-            print("Failed to encode global spoiler settings: \(error)")
+            Log.settings.error("Failed to encode global spoiler settings: \(error.localizedDescription)")
         }
     }
 }

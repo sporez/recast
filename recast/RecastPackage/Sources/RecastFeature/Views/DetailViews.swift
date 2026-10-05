@@ -941,7 +941,7 @@ struct SettingsView: View {
                 response.results.first { $0.id == id }
             }
         } catch {
-            print("Failed to load custom lists: \(error)")
+            Log.data.error("Failed to load custom lists: \(error.localizedDescription)")
         }
 
         isLoadingCustomLists = false

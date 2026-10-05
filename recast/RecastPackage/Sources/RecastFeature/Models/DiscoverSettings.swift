@@ -494,7 +494,7 @@ struct DiscoverSettings: Codable, Equatable {
                 settings = migrateAndCleanup(settings)
                 return settings
             } catch {
-                print("Failed to decode discover settings v5: \(error)")
+                Log.settings.error("Failed to decode discover settings v5: \(error.localizedDescription)")
                 // Keep the unreadable data so the next save doesn't destroy it outright
                 defaults.set(data, forKey: backupKey)
             }
@@ -510,7 +510,7 @@ struct DiscoverSettings: Codable, Equatable {
                 settings.save(to: defaults)
                 return settings
             } catch {
-                print("Failed to decode discover settings v4: \(error)")
+                Log.settings.error("Failed to decode discover settings v4: \(error.localizedDescription)")
             }
         }
 
@@ -552,7 +552,7 @@ struct DiscoverSettings: Codable, Equatable {
                 settings.save(to: defaults)
                 return settings
             } catch {
-                print("Failed to migrate v3 settings: \(error)")
+                Log.settings.error("Failed to migrate v3 settings: \(error.localizedDescription)")
             }
         }
 
@@ -565,7 +565,7 @@ struct DiscoverSettings: Codable, Equatable {
             defaults.set(data, forKey: DiscoverSettings.key)
             NotificationCenter.default.post(name: .discoverSettingsChanged, object: nil)
         } catch {
-            print("Failed to encode discover settings: \(error)")
+            Log.settings.error("Failed to encode discover settings: \(error.localizedDescription)")
         }
     }
 }

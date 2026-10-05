@@ -293,7 +293,7 @@ struct AccountView: View {
             await TMDBService.shared.invalidateUserCache()
             customLists.removeAll { $0.id == list.id }
         } catch {
-            print("Failed to delete list: \(error)")
+            Log.data.error("Failed to delete list: \(error.localizedDescription)")
         }
         listToDelete = nil
     }
