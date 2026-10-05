@@ -8,7 +8,7 @@ enum ListsNavigationDestination: Hashable {
 }
 
 struct ListsView: View {
-    @StateObject private var viewModel = ListsViewModel()
+    @State private var viewModel = ListsViewModel()
     @ObservedObject private var authManager = AuthManager.shared
     @AppStorage("isCompactMode") private var isCompactMode = false
 
@@ -29,26 +29,27 @@ struct ListsView: View {
                         }
                         .buttonStyle(.borderedProminent)
                     }
-                } else if let error = viewModel.error {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.largeTitle)
-                            .foregroundStyle(.orange)
-                        Text("Failed to load lists")
-                            .font(.headline)
+                } else if let error = viewModel.error, viewModel.allLists.isEmpty {
+                    ContentUnavailableView {
+                        Label("Couldn't Load Lists", systemImage: "exclamationmark.triangle")
+                    } description: {
                         Text(error)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                        Button("Retry") {
-                            Task { await viewModel.load() }
+                    } actions: {
+                        Button("Try Again") {
+                            Task { await viewModel.load(forceRefresh: true) }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.borderedProminent)
                     }
-                    .padding()
                 } else {
                     ScrollView {
                         VStack(spacing: isCompactMode ? 16 : 24) {
+                            if let error = viewModel.error {
+                                RefreshErrorBanner(message: error) {
+                                    Task { await viewModel.load(forceRefresh: true) }
+                                }
+                                .padding(.horizontal)
+                            }
+
                             ForEach(viewModel.allLists) { section in
                                 Group {
                                     switch section.type {
@@ -93,10 +94,10 @@ struct ListsView: View {
                 }
             }
             .navigationTitle("Lists")
-            .task {
-                if authManager.isAuthenticated {
-                    await viewModel.load()
-                }
+            .authErrorAlert()
+            // Re-runs when the signed-in account changes (the user loads shortly after launch)
+            .task(id: authManager.currentUser?.id) {
+                await viewModel.load()
             }
             // Handle Media Items (Movies/TV/People)
             .navigationDestination(for: MediaDestination.self) { destination in
@@ -139,7 +140,7 @@ struct SimpleMediaSection<D: Hashable>: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: isCompact ? 10 : 16) {
-                    ForEach(items) { item in
+                    ForEach(items, id: \.listKey) { item in
                         let isMovie = item.mediaTypeOrDefault == "movie"
                         PosterCard(
                             title: item.titleOrName,

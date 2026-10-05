@@ -1,59 +1,58 @@
 import Foundation
-import Combine
+import Observation
+
+extension PersonCreditItem {
+    /// A person can be credited on a movie and a TV show with the same numeric id
+    var creditKey: String {
+        "\(type.rawValue)-\(id)"
+    }
+}
 
 @MainActor
-class PersonDetailViewModel: ObservableObject {
-    @Published var person: Person?
-    @Published var credits: [PersonCreditItem] = []
-    @Published var isLoading = false
-    @Published var error: String?
-    
+@Observable
+final class PersonDetailViewModel {
     let id: Int
-    
-    init(id: Int) {
+    private(set) var person: Person?
+    private(set) var credits: [PersonCreditItem] = []
+    private(set) var isLoading = false
+    private(set) var error: String?
+
+    @ObservationIgnored private let client: any TMDBClient
+
+    init(id: Int, client: any TMDBClient = TMDBService.shared) {
         self.id = id
+        self.client = client
     }
-    
+
     func load() async {
+        guard person == nil else { return }
         isLoading = true
         error = nil
-        
+        defer { isLoading = false }
+
+        // The filmography is optional; the page can show without it
+        async let personResponse: Person = client.fetch(.personDetails(id))
+        async let creditsResponse: PersonCombinedCredits? = try? client.fetch(.personCombinedCredits(id))
+
         do {
-            async let personResp: Person = TMDBService.shared.fetch(.personDetails(id))
-            async let creditsResp: PersonCombinedCredits = TMDBService.shared.fetch(.personCombinedCredits(id))
-            
-            let (person, creditsData) = try await (personResp, creditsResp)
-            
+            let person = try await personResponse
+            let creditsData = await creditsResponse
             self.person = person
-            
-            // Sort credits by popularity or date (using vote count/average as proxy for significance, or just popularity if available - though we only have voteAverage in minimal model)
-            // Let's sort by release date descending
-            let sortedCredits = creditsData.cast
-                .filter { $0.isValid }
-                .sorted { item1, item2 in
-                    let date1 = item1.releaseDateOrFirstAirDate ?? "0000-00-00"
-                    let date2 = item2.releaseDateOrFirstAirDate ?? "0000-00-00"
-                    return date1 > date2
-                }
-            
-            // Remove duplicates (sometimes same movie appears multiple times for different roles)
-            // We'll just keep the first occurrence
-            var seen = Set<String>()
-            var uniqueCredits: [PersonCreditItem] = []
-            for credit in sortedCredits {
-                let key = "\(credit.type.rawValue)-\(credit.id)"
-                if !seen.contains(key) {
-                    seen.insert(key)
-                    uniqueCredits.append(credit)
-                }
-            }
-            
-            self.credits = uniqueCredits
-            
+            self.credits = Self.knownFor(creditsData?.cast ?? [])
         } catch {
-            self.error = error.localizedDescription
+            if !error.isCancellation {
+                self.error = error.localizedDescription
+            }
         }
-        
-        isLoading = false
+    }
+
+    /// Valid credits, newest first, with repeat roles in the same title collapsed.
+    nonisolated static func knownFor(_ cast: [PersonCreditItem]) -> [PersonCreditItem] {
+        let sorted = cast
+            .filter { $0.isValid }
+            .sorted { ($0.releaseDateOrFirstAirDate ?? "") > ($1.releaseDateOrFirstAirDate ?? "") }
+
+        var seen = Set<String>()
+        return sorted.filter { seen.insert($0.creditKey).inserted }
     }
 }

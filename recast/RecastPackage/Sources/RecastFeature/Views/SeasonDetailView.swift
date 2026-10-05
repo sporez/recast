@@ -6,7 +6,7 @@ struct SeasonDetailView: View {
     let seriesTitle: String
     @State var spoilerSettings: SpoilerSettings
     
-    @StateObject private var viewModel = SeasonDetailViewModel()
+    @State private var viewModel = SeasonDetailViewModel()
     
     var body: some View {
         ScrollView {
@@ -63,9 +63,9 @@ struct SeasonDetailView: View {
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: 300)
                 } else if let error = viewModel.error {
-                    Text("Error: \(error)")
-                        .foregroundStyle(.red)
-                        .padding()
+                    DetailLoadErrorView(message: error) {
+                        Task { await viewModel.load(seriesId: seriesId, seasonNumber: seasonNumber) }
+                    }
                 }
             }
             .padding(.vertical)

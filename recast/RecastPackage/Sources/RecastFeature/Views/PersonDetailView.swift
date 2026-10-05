@@ -2,12 +2,12 @@ import SwiftUI
 
 struct PersonDetailView: View {
     let id: Int
-    @StateObject private var viewModel: PersonDetailViewModel
+    @State private var viewModel: PersonDetailViewModel
     @State private var spoilerSettings = SpoilerSettings()
     
     init(id: Int) {
         self.id = id
-        _viewModel = StateObject(wrappedValue: PersonDetailViewModel(id: id))
+        _viewModel = State(initialValue: PersonDetailViewModel(id: id))
     }
     
     var body: some View {
@@ -92,7 +92,7 @@ struct PersonDetailView: View {
                             
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(spacing: 16) {
-                                    ForEach(viewModel.credits) { credit in
+                                    ForEach(viewModel.credits, id: \.creditKey) { credit in
                                         NavigationLink(value: MediaDestination(id: credit.id, type: credit.type)) {
                                             VStack(alignment: .leading, spacing: 8) {
                                                 if let posterPath = credit.posterPath,
@@ -146,9 +146,9 @@ struct PersonDetailView: View {
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: 300)
                 } else if let error = viewModel.error {
-                    Text(error)
-                        .foregroundStyle(.red)
-                        .padding()
+                    DetailLoadErrorView(message: error) {
+                        Task { await viewModel.load() }
+                    }
                 }
             }
             .padding()

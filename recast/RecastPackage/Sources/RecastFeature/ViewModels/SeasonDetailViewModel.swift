@@ -1,21 +1,31 @@
 import Foundation
-import SwiftUI
+import Observation
 
 @MainActor
-class SeasonDetailViewModel: ObservableObject {
-    @Published var season: Season?
-    @Published var isLoading = false
-    @Published var error: String?
-    
+@Observable
+final class SeasonDetailViewModel {
+    private(set) var season: Season?
+    private(set) var isLoading = false
+    private(set) var error: String?
+
+    @ObservationIgnored private let client: any TMDBClient
+
+    init(client: any TMDBClient = TMDBService.shared) {
+        self.client = client
+    }
+
     func load(seriesId: Int, seasonNumber: Int) async {
+        guard season == nil else { return }
         isLoading = true
+        error = nil
         defer { isLoading = false }
-        
+
         do {
-            let season: Season = try await TMDBService.shared.fetch(.tvSeasonDetails(seriesId, seasonNumber))
-            self.season = season
+            season = try await client.fetch(.tvSeasonDetails(seriesId, seasonNumber))
         } catch {
-            self.error = error.localizedDescription
+            if !error.isCancellation {
+                self.error = error.localizedDescription
+            }
         }
     }
 }
