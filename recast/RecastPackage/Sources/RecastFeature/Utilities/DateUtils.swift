@@ -1,11 +1,18 @@
 import Foundation
 
 struct DateUtils {
+    /// Parses TMDB's fixed `yyyy-MM-dd` dates. POSIX locale and Gregorian calendar keep
+    /// parsing correct on devices set to Buddhist/Japanese calendars or non-Latin digits.
     static let inputFormatter: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter
     }()
+
+    /// Formats dates sent to TMDB as query parameters.
+    static let queryFormatter: DateFormatter = inputFormatter
     
     static let outputFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -16,7 +23,7 @@ struct DateUtils {
     
     static let monthDayFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "MMMM d"
+        formatter.setLocalizedDateFormatFromTemplate("MMMMd")
         return formatter
     }()
     
@@ -41,8 +48,7 @@ struct DateUtils {
               let date = inputFormatter.date(from: dateString) else {
             return nil
         }
-        let calendar = Calendar.current
-        let year = calendar.component(.year, from: date)
+        let year = Calendar(identifier: .gregorian).component(.year, from: date)
         return String(year)
     }
 }
