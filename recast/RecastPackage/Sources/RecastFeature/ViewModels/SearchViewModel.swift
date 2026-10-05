@@ -1,130 +1,131 @@
 import Foundation
-import SwiftUI
-import Combine
+import Observation
 
 @MainActor
-class SearchViewModel: ObservableObject {
-    @Published var query = ""
-    @Published var results: [SearchItem] = []
-    @Published var suggestedCollections: [DiscoveryCollection] = []
-    @Published var isLoading = false
-    @Published var errorMessage: String?
-    
-    private var searchTask: Task<Void, Never>?
-    
-    init() {
-        Task {
-            await loadSuggestions()
-        }
-    }
-    
-    func loadSuggestions() async {
-        // Define available pools - all TMDB list endpoints
-        let movieOptions: [(String, TMDBEndpoint)] = [
-            ("Trending Movies", .trendingMovies),
-            ("Popular Movies", .popularMovies),
-            ("Top Rated Movies", .topRatedMovies),
-            ("Now Playing", .nowPlayingMovies),
-            ("Upcoming Movies", .upcomingMovies)
-        ]
+@Observable
+final class SearchViewModel {
+    var query = ""
+    /// The query whose results are currently shown
+    private(set) var activeQuery = ""
+    let results: PagedResults<SearchItem>
+    private(set) var suggestedCollections: [DiscoveryCollection] = []
 
-        let tvOptions: [(String, TMDBEndpoint)] = [
-            ("Trending TV", .trendingTV),
-            ("Popular TV Shows", .popularTV),
-            ("Top Rated TV", .topRatedTV),
-            ("On The Air", .onTheAirTV),
-            ("Airing Today", .airingTodayTV)
-        ]
+    @ObservationIgnored private let client: any TMDBClient
+    @ObservationIgnored private let debounce: Duration
 
-        // Randomly pick 3 distinct options
-        var allOptions = movieOptions.map { ($0.0, $0.1, true) } + tvOptions.map { ($0.0, $0.1, false) } // bool isMovie
-        allOptions.shuffle()
-        let selected = Array(allOptions.prefix(3))
-        
-        var collections: [DiscoveryCollection] = []
-        
-        for (title, endpoint, isMovie) in selected {
-            do {
-                if isMovie {
-                    let response: TMDBResponse<Movie> = try await TMDBService.shared.fetch(endpoint)
-                    let items = response.results.prefix(10).map { SearchItem.movie($0) }
-                    collections.append(DiscoveryCollection(id: title, title: title, items: items))
-                } else {
-                    let response: TMDBResponse<TVShow> = try await TMDBService.shared.fetch(endpoint)
-                    let items = response.results.prefix(10).map { SearchItem.tv($0) }
-                    collections.append(DiscoveryCollection(id: title, title: title, items: items))
-                }
-            } catch {
-                Log.data.error("Failed to fetch suggestion \(title): \(error.localizedDescription)")
-            }
-        }
-        
-        self.suggestedCollections = collections
+    init(client: any TMDBClient = TMDBService.shared, debounce: Duration = .milliseconds(400)) {
+        self.client = client
+        self.debounce = debounce
+        self.results = PagedResults(fetcher: { _ in .init(items: [], totalPages: 0) })
     }
-    
-    func search() async {
-        searchTask?.cancel()
-        
-        let currentQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !currentQuery.isEmpty else {
-            results = []
-            isLoading = false
+
+    var trimmedQuery: String {
+        query.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// True while typing, before the debounced search for the new query starts.
+    var isAwaitingResults: Bool {
+        trimmedQuery != activeQuery || results.isLoading
+    }
+
+    /// Runs the search for the current query after a short debounce. Call from
+    /// `.task(id: query)` so typing cancels the previous search automatically.
+    func searchCurrentQuery() async {
+        let query = trimmedQuery
+        guard !query.isEmpty else {
+            activeQuery = ""
+            results.reset()
             return
         }
-        
-        searchTask = Task {
-            isLoading = true
-            errorMessage = nil
-            
-            defer { 
-                if !Task.isCancelled {
-                    isLoading = false 
-                }
-            }
-            
-            do {
-                // Debounce
-                try await Task.sleep(nanoseconds: 500_000_000) // 0.5s
-                
-                if Task.isCancelled { 
-                    return 
-                }
-                
-                // Fetch
-                let response: TMDBResponse<SearchResult> = try await TMDBService.shared.fetch(.search(currentQuery))
-                
-                if Task.isCancelled { return }
-                
-                // Filter and map results
-                self.results = response.results.compactMap { result in
-                    if let movie = result.movie, !movie.title.isEmpty, movie.posterPath != nil {
-                        return .movie(movie)
-                    } else if let tv = result.tv, !tv.name.isEmpty, tv.posterPath != nil {
-                        return .tv(tv)
-                    }
-                    return nil
-                }
-            } catch is CancellationError {
-                return
-            } catch {
-                if !Task.isCancelled {
-                    self.errorMessage = error.localizedDescription
-                }
-            }
+        // Returning to the tab re-runs the task; keep what's already loaded
+        if query == activeQuery && (results.hasLoaded || results.isLoading) {
+            return
         }
-        await searchTask?.value
+
+        do {
+            try await Task.sleep(for: debounce)
+        } catch {
+            return
+        }
+
+        activeQuery = query
+        let client = self.client
+        results.reset { page in
+            let response: TMDBResponse<SearchResult> = try await client.fetch(.search(query).page(page))
+            return .init(items: response.results.compactMap(SearchItem.init), totalPages: response.totalPages)
+        }
+        await results.loadNextPage()
+    }
+
+    func loadSuggestionsIfNeeded() async {
+        guard suggestedCollections.isEmpty else { return }
+
+        let options: [(title: String, endpoint: TMDBEndpoint, isMovie: Bool)] = [
+            ("Trending Movies", .trendingMovies, true),
+            ("Popular Movies", .popularMovies, true),
+            ("Top Rated Movies", .topRatedMovies, true),
+            ("Now Playing", .nowPlayingMovies, true),
+            ("Upcoming Movies", .upcomingMovies, true),
+            ("Trending TV", .trendingTV, false),
+            ("Popular TV Shows", .popularTV, false),
+            ("Top Rated TV", .topRatedTV, false),
+            ("On The Air", .onTheAirTV, false),
+            ("Airing Today", .airingTodayTV, false),
+        ]
+        let selected = Array(options.shuffled().prefix(3))
+        let client = self.client
+
+        // Fetch the three collections concurrently, then restore the chosen order
+        let fetched = await withTaskGroup(of: (Int, DiscoveryCollection?).self) { group in
+            for (index, option) in selected.enumerated() {
+                group.addTask {
+                    do {
+                        let items: [SearchItem]
+                        if option.isMovie {
+                            let response: TMDBResponse<Movie> = try await client.fetch(option.endpoint)
+                            items = response.results.prefix(10).map { SearchItem.movie($0) }
+                        } else {
+                            let response: TMDBResponse<TVShow> = try await client.fetch(option.endpoint)
+                            items = response.results.prefix(10).map { SearchItem.tv($0) }
+                        }
+                        return (index, DiscoveryCollection(id: option.title, title: option.title, items: items))
+                    } catch {
+                        Log.data.error("Failed to fetch suggestion \(option.title): \(error.localizedDescription)")
+                        return (index, nil)
+                    }
+                }
+            }
+            var collections: [(Int, DiscoveryCollection)] = []
+            for await (index, collection) in group {
+                if let collection { collections.append((index, collection)) }
+            }
+            return collections.sorted { $0.0 < $1.0 }.map(\.1)
+        }
+
+        suggestedCollections = fetched
     }
 }
 
-struct DiscoveryCollection: Identifiable {
+struct DiscoveryCollection: Identifiable, Sendable {
     let id: String
     let title: String
     let items: [SearchItem]
 }
 
-enum SearchItem: Identifiable {
+enum SearchItem: Identifiable, Sendable {
     case movie(Movie)
     case tv(TVShow)
+
+    /// Keeps titled movies and TV shows that have a poster; people and other types are skipped.
+    init?(_ result: SearchResult) {
+        if let movie = result.movie, !movie.title.isEmpty, movie.posterPath != nil {
+            self = .movie(movie)
+        } else if let tv = result.tv, !tv.name.isEmpty, tv.posterPath != nil {
+            self = .tv(tv)
+        } else {
+            return nil
+        }
+    }
     
     var id: String {
         switch self {
@@ -135,7 +136,7 @@ enum SearchItem: Identifiable {
 }
 
 // Helper for multi-search
-struct SearchResult: Codable {
+struct SearchResult: Codable, Sendable {
     let mediaType: String
     let movie: Movie?
     let tv: TVShow?
@@ -171,7 +172,7 @@ struct SearchResult: Codable {
 }
 
 // Minimal person struct just for decoding
-struct PersonSearchResult: Codable {
+struct PersonSearchResult: Codable, Sendable {
     let id: Int
     let name: String
 }

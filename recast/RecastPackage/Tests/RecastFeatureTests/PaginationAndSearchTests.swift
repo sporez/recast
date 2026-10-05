@@ -1,0 +1,140 @@
+import Foundation
+import Synchronization
+import Testing
+@testable import RecastFeature
+
+private func splitPage(_ endpoint: TMDBEndpoint) -> (TMDBEndpoint, Int) {
+    if case .paged(let base, let page) = endpoint { return (base, page) }
+    return (endpoint, 1)
+}
+
+private struct Row: Identifiable {
+    let id: Int
+}
+
+@MainActor
+@Suite("PagedResults")
+struct PagedResultsTests {
+    @Test func appendsPagesDeduplicatesAndStopsAtLastPage() async {
+        let results = PagedResults<Row> { page in
+            // Page 2 repeats id 2 from page 1, as shifting popularity feeds do
+            .init(items: page == 1 ? [Row(id: 1), Row(id: 2)] : [Row(id: 2), Row(id: 3)], totalPages: 2)
+        }
+
+        await results.loadFirstPageIfNeeded()
+        await results.loadNextPage()
+        await results.loadNextPage()
+
+        #expect(results.items.map(\.id) == [1, 2, 3])
+        #expect(results.currentPage == 2)
+        #expect(!results.canLoadMore)
+    }
+
+    @Test func errorIsShownAndRetryContinues() async {
+        let shouldFail = Mutex(true)
+        let results = PagedResults<Row> { page in
+            if page == 2 && shouldFail.withLock({ $0 }) { throw StubError() }
+            return .init(items: [Row(id: page)], totalPages: 3)
+        }
+
+        await results.loadNextPage()
+        await results.loadNextPage()
+        #expect(results.errorMessage == "stub failure")
+        #expect(results.items.count == 1)
+
+        shouldFail.withLock { $0 = false }
+        await results.loadNextPage()
+        #expect(results.errorMessage == nil)
+        #expect(results.items.map(\.id) == [1, 2])
+    }
+
+    @Test func emptyFeedHasNoMorePages() async {
+        let results = PagedResults<Row> { _ in .init(items: [], totalPages: 0) }
+        await results.loadNextPage()
+        #expect(results.hasLoaded)
+        #expect(!results.canLoadMore)
+    }
+
+    @Test func categoryFeedRequestsPagedEndpoint() async throws {
+        let client = StubTMDBClient { _, _ in JSON.page([JSON.movie(1), JSON.movie(2, poster: nil)], page: 2, totalPages: 9) }
+        let page = try await CategoryFeed.fetchPage(2, of: .popularMovies, client: client)
+
+        #expect(page.items.map(\.id) == [1])
+        #expect(page.totalPages == 9)
+        #expect(client.calls.first?.endpoint == .popularMovies.page(2))
+        #expect(client.calls.first?.endpoint.queryItems.contains(URLQueryItem(name: "page", value: "2")) == true)
+    }
+}
+
+@MainActor
+@Suite("SearchViewModel")
+struct SearchViewModelTests {
+    private func makeClient() -> StubTMDBClient {
+        StubTMDBClient { _, endpoint in
+            let (base, page) = splitPage(endpoint)
+            guard case .search(let query) = base else {
+                return JSON.page([])
+            }
+            if query == "fail" { throw StubError() }
+            return JSON.page([#"{"media_type": "movie", "id": \#(page * 10), "title": "\#(query) \#(page)", "poster_path": "/p.jpg"}"#,
+                              #"{"media_type": "person", "id": 99, "name": "Someone"}"#],
+                             page: page, totalPages: 2)
+        }
+    }
+
+    @Test func searchShowsMoviesAndSkipsPeople() async {
+        let viewModel = SearchViewModel(client: makeClient(), debounce: .zero)
+        viewModel.query = "  dune "
+        await viewModel.searchCurrentQuery()
+
+        #expect(viewModel.activeQuery == "dune")
+        #expect(viewModel.results.items.map(\.id) == ["m-10"])
+        #expect(viewModel.results.canLoadMore)
+
+        await viewModel.results.loadNextPage()
+        #expect(viewModel.results.items.map(\.id) == ["m-10", "m-20"])
+    }
+
+    @Test func newQueryReplacesResults() async {
+        let viewModel = SearchViewModel(client: makeClient(), debounce: .zero)
+        viewModel.query = "alien"
+        await viewModel.searchCurrentQuery()
+        viewModel.query = "heat"
+        await viewModel.searchCurrentQuery()
+
+        guard case .movie(let movie) = viewModel.results.items.first else {
+            Issue.record("Expected a movie result")
+            return
+        }
+        #expect(movie.title == "heat 1")
+        #expect(viewModel.results.items.count == 1)
+    }
+
+    @Test func failedSearchSurfacesError() async {
+        let viewModel = SearchViewModel(client: makeClient(), debounce: .zero)
+        viewModel.query = "fail"
+        await viewModel.searchCurrentQuery()
+        #expect(viewModel.results.errorMessage == "stub failure")
+        #expect(!viewModel.isAwaitingResults)
+    }
+
+    @Test func clearingQueryClearsResults() async {
+        let viewModel = SearchViewModel(client: makeClient(), debounce: .zero)
+        viewModel.query = "dune"
+        await viewModel.searchCurrentQuery()
+        viewModel.query = ""
+        await viewModel.searchCurrentQuery()
+        #expect(viewModel.results.items.isEmpty)
+        #expect(viewModel.activeQuery.isEmpty)
+    }
+
+    @Test func cancelledSearchDoesNotRun() async {
+        let client = makeClient()
+        let viewModel = SearchViewModel(client: client, debounce: .seconds(5))
+        viewModel.query = "dune"
+        let task = Task { await viewModel.searchCurrentQuery() }
+        task.cancel()
+        await task.value
+        #expect(client.calls.isEmpty)
+    }
+}

@@ -3,7 +3,7 @@ import SwiftUI
 struct ListDetailView: View {
     let listId: Int
     let title: String
-    @StateObject private var viewModel: ListDetailViewModel
+    @State private var results: PagedResults<TMDBListItem>
 
     let columns = [
         GridItem(.flexible(), spacing: 16),
@@ -14,19 +14,18 @@ struct ListDetailView: View {
     init(listId: Int, title: String) {
         self.listId = listId
         self.title = title
-        _viewModel = StateObject(wrappedValue: ListDetailViewModel(listId: listId))
+        _results = State(initialValue: ListDetailFeed.results(listId: listId))
     }
 
     var body: some View {
         ScrollView {
-            if viewModel.isLoading && viewModel.items.isEmpty {
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: 300)
-            } else if viewModel.items.isEmpty && !viewModel.isLoading {
-                ContentUnavailableView("Empty List", systemImage: "tray", description: Text("This list doesn't have any items yet."))
+            if results.items.isEmpty {
+                PagedResultsPlaceholder(results: results) {
+                    ContentUnavailableView("Empty List", systemImage: "tray", description: Text("This list doesn't have any items yet."))
+                }
             } else {
                 LazyVGrid(columns: columns, spacing: 20) {
-                    ForEach(viewModel.items) { item in
+                    ForEach(results.items, id: \.listKey) { item in
                         let isMovie = item.mediaTypeOrDefault == "movie"
                         PosterCard(
                             title: item.titleOrName,
@@ -41,11 +40,16 @@ struct ListDetailView: View {
                     }
                 }
                 .padding()
+
+                PaginationFooter(results: results)
             }
         }
         .navigationTitle(title)
+        .refreshable {
+            await results.refresh()
+        }
         .task {
-            await viewModel.load()
+            await results.loadFirstPageIfNeeded()
         }
     }
 }
