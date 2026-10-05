@@ -39,6 +39,31 @@ struct Movie: MediaItem, Codable, Identifiable, Sendable {
     }
 }
 
+extension Movie {
+    // TMDB occasionally omits or nulls these for obscure titles
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        overview = try c.decodeIfPresent(String.self, forKey: .overview) ?? ""
+        posterPath = try c.decodeIfPresent(String.self, forKey: .posterPath)
+        backdropPath = try c.decodeIfPresent(String.self, forKey: .backdropPath)
+        releaseDate = try c.decodeIfPresent(String.self, forKey: .releaseDate)
+        voteAverage = try c.decodeIfPresent(Double.self, forKey: .voteAverage) ?? 0
+        voteCount = try c.decodeIfPresent(Int.self, forKey: .voteCount) ?? 0
+        popularity = try c.decodeIfPresent(Double.self, forKey: .popularity) ?? 0
+        genreIds = try c.decodeIfPresent([Int].self, forKey: .genreIds)
+        runtime = try c.decodeIfPresent(Int.self, forKey: .runtime)
+        genres = try c.decodeIfPresent([Genre].self, forKey: .genres)
+        status = try c.decodeIfPresent(String.self, forKey: .status)
+        tagline = try c.decodeIfPresent(String.self, forKey: .tagline)
+        budget = try c.decodeIfPresent(Int.self, forKey: .budget)
+        revenue = try c.decodeIfPresent(Int.self, forKey: .revenue)
+        imdbId = try c.decodeIfPresent(String.self, forKey: .imdbId)
+        homepage = try c.decodeIfPresent(String.self, forKey: .homepage)
+    }
+}
+
 struct Genre: Codable, Identifiable, Sendable {
     let id: Int
     let name: String

@@ -670,6 +670,14 @@ public struct V3ListResponse: Codable, Sendable {
         case totalPages = "total_pages"
         case totalResults = "total_results"
     }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        page = try container.decodeIfPresent(Int.self, forKey: .page) ?? 1
+        results = try container.decodeIfPresent(LossyArray<V3List>.self, forKey: .results)?.elements ?? []
+        totalPages = try container.decodeIfPresent(Int.self, forKey: .totalPages) ?? 1
+        totalResults = try container.decodeIfPresent(Int.self, forKey: .totalResults) ?? results.count
+    }
 }
 
 public struct V3List: Codable, Identifiable, Sendable {
@@ -710,7 +718,7 @@ public struct V3ListDetail: Codable, Sendable {
             self.id = ""
         }
         self.name = try container.decode(String.self, forKey: .name)
-        self.items = try container.decode([TMDBListItem].self, forKey: .items)
+        self.items = try container.decodeIfPresent(LossyArray<TMDBListItem>.self, forKey: .items)?.elements ?? []
         self.itemCount = try container.decode(Int.self, forKey: .itemCount)
     }
 }

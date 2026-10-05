@@ -3,6 +3,16 @@ import Foundation
 struct Credits: Codable, Sendable {
     let cast: [CastMember]
     let crew: [CrewMember]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cast = try c.decodeIfPresent(LossyArray<CastMember>.self, forKey: .cast)?.elements ?? []
+        crew = try c.decodeIfPresent(LossyArray<CrewMember>.self, forKey: .crew)?.elements ?? []
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case cast, crew
+    }
 }
 
 struct CastMember: Codable, Identifiable, Sendable {
@@ -51,6 +61,13 @@ struct Role: Codable, Sendable {
         case character
         case episodeCount = "episode_count"
     }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        creditId = try c.decodeIfPresent(String.self, forKey: .creditId) ?? ""
+        character = try c.decodeIfPresent(String.self, forKey: .character) ?? ""
+        episodeCount = try c.decodeIfPresent(Int.self, forKey: .episodeCount) ?? 0
+    }
 }
 
 struct CrewMember: Codable, Identifiable, Sendable {
@@ -65,6 +82,16 @@ struct CrewMember: Codable, Identifiable, Sendable {
         case id, name, job, jobs, department
         case profilePath = "profile_path"
     }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        job = try c.decodeIfPresent(String.self, forKey: .job)
+        jobs = try c.decodeIfPresent([Job].self, forKey: .jobs)
+        department = try c.decodeIfPresent(String.self, forKey: .department) ?? ""
+        profilePath = try c.decodeIfPresent(String.self, forKey: .profilePath)
+    }
 }
 
 struct Job: Codable, Sendable {
@@ -76,5 +103,12 @@ struct Job: Codable, Sendable {
         case creditId = "credit_id"
         case job
         case episodeCount = "episode_count"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        creditId = try c.decodeIfPresent(String.self, forKey: .creditId) ?? ""
+        job = try c.decodeIfPresent(String.self, forKey: .job) ?? ""
+        episodeCount = try c.decodeIfPresent(Int.self, forKey: .episodeCount) ?? 0
     }
 }

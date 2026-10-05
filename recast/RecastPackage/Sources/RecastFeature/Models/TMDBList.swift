@@ -34,9 +34,8 @@ public struct TMDBList: Codable, Identifiable, Sendable, Equatable, Hashable {
         } else if let stringId = try? container.decode(String.self, forKey: .id), let intId = Int(stringId) {
             self.id = intId
         } else {
-            // If it's a v4 ID string that isn't a simple Int, we might have an issue
-            // but for now let's try to be as compatible as possible.
-            self.id = 0 
+            throw DecodingError.dataCorruptedError(forKey: .id, in: container,
+                                                   debugDescription: "List id is not an integer")
         }
         
         self.name = try container.decode(String.self, forKey: .name)
@@ -100,6 +99,14 @@ public struct TMDBListResponse: Codable, Sendable {
         case totalPages = "total_pages"
         case totalResults = "total_results"
     }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        page = try container.decodeIfPresent(Int.self, forKey: .page) ?? 1
+        results = try container.decodeIfPresent(LossyArray<TMDBList>.self, forKey: .results)?.elements ?? []
+        totalPages = try container.decodeIfPresent(Int.self, forKey: .totalPages) ?? 1
+        totalResults = try container.decodeIfPresent(Int.self, forKey: .totalResults) ?? results.count
+    }
 }
 
 public struct TMDBListItem: Codable, Identifiable, Sendable {
@@ -153,7 +160,8 @@ public struct TMDBListItem: Codable, Identifiable, Sendable {
         } else if let stringId = try? container.decode(String.self, forKey: .id), let intId = Int(stringId) {
             self.id = intId
         } else {
-            self.id = 0
+            throw DecodingError.dataCorruptedError(forKey: .id, in: container,
+                                                   debugDescription: "List item id is not an integer")
         }
         self.mediaType = try? container.decode(String.self, forKey: .mediaType)
         self.title = try? container.decode(String.self, forKey: .title)
@@ -190,7 +198,7 @@ public struct TMDBListDetail: Codable, Sendable {
             self.id = 0
         }
         self.name = try container.decode(String.self, forKey: .name)
-        self.results = try container.decode([TMDBListItem].self, forKey: .results)
+        self.results = try container.decodeIfPresent(LossyArray<TMDBListItem>.self, forKey: .results)?.elements ?? []
         self.totalPages = (try? container.decode(Int.self, forKey: .totalPages)) ?? 1
         self.totalResults = (try? container.decode(Int.self, forKey: .totalResults)) ?? 0
     }

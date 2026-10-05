@@ -3,6 +3,16 @@ import Foundation
 struct PersonCombinedCredits: Codable, Sendable {
     let cast: [PersonCreditItem]
     let crew: [PersonCreditItem]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cast = try c.decodeIfPresent(LossyArray<PersonCreditItem>.self, forKey: .cast)?.elements ?? []
+        crew = try c.decodeIfPresent(LossyArray<PersonCreditItem>.self, forKey: .crew)?.elements ?? []
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case cast, crew
+    }
 }
 
 struct PersonCreditItem: Codable, Identifiable, Sendable, MediaItem {
@@ -41,5 +51,20 @@ struct PersonCreditItem: Codable, Identifiable, Sendable, MediaItem {
         case releaseDate = "release_date"
         case firstAirDate = "first_air_date"
         case mediaType = "media_type"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        title = try c.decodeIfPresent(String.self, forKey: .title)
+        name = try c.decodeIfPresent(String.self, forKey: .name)
+        posterPath = try c.decodeIfPresent(String.self, forKey: .posterPath)
+        backdropPath = try c.decodeIfPresent(String.self, forKey: .backdropPath)
+        overview = try c.decodeIfPresent(String.self, forKey: .overview) ?? ""
+        voteAverage = try c.decodeIfPresent(Double.self, forKey: .voteAverage) ?? 0
+        releaseDate = try c.decodeIfPresent(String.self, forKey: .releaseDate)
+        firstAirDate = try c.decodeIfPresent(String.self, forKey: .firstAirDate)
+        mediaType = try c.decodeIfPresent(String.self, forKey: .mediaType)
+        character = try c.decodeIfPresent(String.self, forKey: .character)
     }
 }
