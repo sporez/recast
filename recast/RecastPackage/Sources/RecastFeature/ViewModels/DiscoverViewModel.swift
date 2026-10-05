@@ -1,6 +1,5 @@
 import Foundation
-import SwiftUI
-import Combine
+import Observation
 
 // Wrapper to make TMDBListItem conform to MediaItem for mixed lists
 struct MixedMediaItem: MediaItem {
@@ -48,10 +47,12 @@ struct MixedMediaItem: MediaItem {
 }
 
 @MainActor
-class DiscoverViewModel: ObservableObject {
-    @Published var sections: [DiscoverSection] = []
-    @Published var isLoading = false
-    @Published var errorMessage: String?
+@Observable
+final class DiscoverViewModel {
+    private(set) var sections: [DiscoverSection] = []
+    private(set) var isLoading = false
+    /// Set when sections failed to load; existing content stays visible when possible
+    private(set) var errorMessage: String?
 
     struct DiscoverSection: Identifiable, Sendable {
         let id: String
@@ -63,79 +64,142 @@ class DiscoverViewModel: ObservableObject {
         let showSubtitle: Bool
     }
 
-    /// Load discover data
+    private enum SectionOutcome {
+        case loaded(DiscoverSection)
+        case empty
+        case failed(Error)
+    }
+
+    @ObservationIgnored private let client: any TMDBClient
+    @ObservationIgnored private let loadSettings: () -> DiscoverSettings
+    @ObservationIgnored private let sessionProvider: @MainActor () -> AccountSession?
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var settingsReloadTask: Task<Void, Never>?
+
+    init(client: any TMDBClient = TMDBService.shared,
+         loadSettings: @escaping () -> DiscoverSettings = { DiscoverSettings.load() },
+         sessionProvider: @escaping @MainActor () -> AccountSession? = { AccountSession.current }) {
+        self.client = client
+        self.loadSettings = loadSettings
+        self.sessionProvider = sessionProvider
+    }
+
+    /// Load discover data. Starting a new load cancels any load already in progress,
+    /// so an older, slower response can't overwrite a newer one.
     /// - Parameter bypassCache: If true, fetches fresh data from API (use for pull-to-refresh)
     func loadData(bypassCache: Bool = false) async {
-        // Only show loading spinner if we don't have cached sections
+        loadTask?.cancel()
+        let task = Task { await performLoad(bypassCache: bypassCache) }
+        loadTask = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    /// Settings save on every toggle; coalesce bursts into a single reload.
+    func settingsDidChange() {
+        settingsReloadTask?.cancel()
+        settingsReloadTask = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await loadData()
+        }
+    }
+
+    private func performLoad(bypassCache: Bool) async {
+        // Only show the full-screen spinner if there's nothing to show yet
         if sections.isEmpty {
             isLoading = true
         }
-        errorMessage = nil
-
-        let settings = DiscoverSettings.load()
-        let enabledLists = settings.enabledLists()
-
-        // First fetch custom list metadata if user is authenticated
-        var customListsMetadata: [TMDBList] = []
-        if let v4AccountId = AuthManager.shared.v4AccountId {
-            do {
-                let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId), bypassCache: bypassCache)
-                customListsMetadata = response.results
-            } catch {
-                Log.data.error("Failed to fetch custom lists metadata: \(error.localizedDescription)")
+        defer {
+            if !Task.isCancelled {
+                isLoading = false
             }
         }
 
-        // Fetch all sections in parallel using TaskGroup
-        let fetchedSections = await withTaskGroup(of: DiscoverSection?.self) { group in
-            // Fetch standard lists
-            for listDef in enabledLists {
+        let settings = loadSettings()
+        let session = sessionProvider()
+        var firstError: Error?
+
+        // Custom list names are only needed if any custom list is enabled
+        var customListsMetadata: [TMDBList] = []
+        if let v4AccountId = session?.v4AccountId, !settings.enabledCustomListIds.isEmpty {
+            do {
+                let response: TMDBListResponse = try await client.fetch(.v4AccountLists(accountId: v4AccountId), bypassCache: bypassCache)
+                customListsMetadata = response.results
+            } catch {
+                Log.data.error("Failed to fetch custom lists metadata: \(error.localizedDescription)")
+                firstError = error
+            }
+        }
+
+        let outcomes = await withTaskGroup(of: (String, SectionOutcome).self) { group in
+            for listDef in settings.enabledLists() {
                 group.addTask {
-                    await self.fetchSection(for: listDef, settings: settings, bypassCache: bypassCache)
+                    (listDef.id, await self.fetchSection(for: listDef, settings: settings, session: session, bypassCache: bypassCache))
                 }
             }
 
-            // Fetch enabled custom lists
             for customListId in settings.enabledCustomListIds {
                 if let listMeta = customListsMetadata.first(where: { $0.id == customListId }) {
                     group.addTask {
-                        await self.fetchCustomListSection(listId: customListId, listName: listMeta.name, settings: settings, bypassCache: bypassCache)
+                        ("custom-\(customListId)", await self.fetchCustomListSection(listId: customListId, listName: listMeta.name, settings: settings, bypassCache: bypassCache))
                     }
                 }
             }
 
-            var results: [DiscoverSection] = []
-            for await section in group {
-                if let section = section {
-                    results.append(section)
-                }
+            var results: [String: SectionOutcome] = [:]
+            for await (id, outcome) in group {
+                results[id] = outcome
             }
             return results
         }
 
-        // Sort results according to unified orderedListIds
-        var sortedSections: [DiscoverSection] = []
+        guard !Task.isCancelled else { return }
 
+        // Sort by the user's order; keep the previous copy of any section that failed to refresh
+        let previousSections = Dictionary(sections.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var sortedSections: [DiscoverSection] = []
+        var loadedCount = 0
+        var failedCount = 0
         for listId in settings.orderedListIds {
-            if let section = fetchedSections.first(where: { $0.id == listId }) {
+            switch outcomes[listId] {
+            case .loaded(let section):
                 sortedSections.append(section)
+                loadedCount += 1
+            case .failed(let error):
+                failedCount += 1
+                firstError = firstError ?? error
+                if let previous = previousSections[listId] {
+                    sortedSections.append(previous)
+                }
+            case .empty, nil:
+                break
             }
         }
 
-        self.sections = sortedSections
-        isLoading = false
+        sections = sortedSections
+        if failedCount > 0 || (loadedCount == 0 && firstError != nil) {
+            errorMessage = sortedSections.isEmpty
+                ? (firstError?.localizedDescription ?? "Couldn't load Discover.")
+                : "Some lists couldn't be refreshed."
+        } else {
+            errorMessage = nil
+        }
     }
 
-    private func fetchSection(for listDef: DiscoverListDefinition, settings: DiscoverSettings, bypassCache: Bool) async -> DiscoverSection? {
+    private func fetchSection(for listDef: DiscoverListDefinition, settings: DiscoverSettings, session: AccountSession?, bypassCache: Bool) async -> SectionOutcome {
         do {
             switch listDef.type {
             case .tv:
                 let endpoint = mapToEndpoint(listDef.endpointName, listId: listDef.id, settings: settings)
-                guard let endpoint = endpoint else { return nil }
-                let response: TMDBResponse<TVShow> = try await TMDBService.shared.fetch(endpoint, bypassCache: bypassCache)
+                guard let endpoint = endpoint else { return .empty }
+                let response: TMDBResponse<TVShow> = try await client.fetch(endpoint, bypassCache: bypassCache)
                 // Filter out items without poster images
-                let filteredResults = response.results.filter { $0.posterPath != nil && !$0.posterPath!.isEmpty }
-                return DiscoverSection(
+                let filteredResults = response.results.filter { $0.posterPath?.isEmpty == false }
+                return .loaded(DiscoverSection(
                     id: listDef.id,
                     title: listDef.title,
                     items: filteredResults,
@@ -143,14 +207,14 @@ class DiscoverViewModel: ObservableObject {
                     type: .tv,
                     showRating: settings.showTVRatings,
                     showSubtitle: settings.showTVDates
-                )
+                ))
             case .movie:
                 let endpoint = mapToEndpoint(listDef.endpointName, listId: listDef.id, settings: settings)
-                guard let endpoint = endpoint else { return nil }
-                let response: TMDBResponse<Movie> = try await TMDBService.shared.fetch(endpoint, bypassCache: bypassCache)
+                guard let endpoint = endpoint else { return .empty }
+                let response: TMDBResponse<Movie> = try await client.fetch(endpoint, bypassCache: bypassCache)
                 // Filter out items without poster images
-                let filteredResults = response.results.filter { $0.posterPath != nil && !$0.posterPath!.isEmpty }
-                return DiscoverSection(
+                let filteredResults = response.results.filter { $0.posterPath?.isEmpty == false }
+                return .loaded(DiscoverSection(
                     id: listDef.id,
                     title: listDef.title,
                     items: filteredResults,
@@ -158,25 +222,25 @@ class DiscoverViewModel: ObservableObject {
                     type: .movie,
                     showRating: settings.showMovieRatings,
                     showSubtitle: settings.showMovieDates
-                )
+                ))
             case .mixed:
                 // Handle combined account lists (favorites, watchlist)
-                return await fetchMixedSection(for: listDef, settings: settings, bypassCache: bypassCache)
+                return await fetchMixedSection(for: listDef, settings: settings, session: session, bypassCache: bypassCache)
             case .person:
                 // Person type not supported for discover lists
-                return nil
+                return .empty
             }
         } catch {
             Log.data.error("Failed to fetch section \(listDef.title): \(error.localizedDescription)")
-            return nil
+            return .failed(error)
         }
     }
 
-    private func fetchMixedSection(for listDef: DiscoverListDefinition, settings: DiscoverSettings, bypassCache: Bool) async -> DiscoverSection? {
+    private func fetchMixedSection(for listDef: DiscoverListDefinition, settings: DiscoverSettings, session: AccountSession?, bypassCache: Bool) async -> SectionOutcome {
         // Requires authentication
-        guard let sessionId = AuthManager.shared.sessionId,
-              let accountId = AuthManager.shared.currentUser?.id else {
-            return nil
+        guard let sessionId = session?.sessionId,
+              let accountId = session?.accountId else {
+            return .empty
         }
 
         do {
@@ -184,36 +248,36 @@ class DiscoverViewModel: ObservableObject {
 
             switch listDef.endpointName {
             case "accountFavorites":
-                async let moviesResponse: TMDBResponse<Movie> = TMDBService.shared.fetch(.accountFavoriteMovies(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
-                async let tvResponse: TMDBResponse<TVShow> = TMDBService.shared.fetch(.accountFavoriteTV(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
+                async let moviesResponse: TMDBResponse<Movie> = client.fetch(.accountFavoriteMovies(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
+                async let tvResponse: TMDBResponse<TVShow> = client.fetch(.accountFavoriteTV(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
 
                 let (movies, tv) = try await (moviesResponse, tvResponse)
                 mixedItems = movies.results.map { MixedMediaItem(from: $0) } + tv.results.map { MixedMediaItem(from: $0) }
 
             case "accountWatchlist":
-                async let moviesResponse: TMDBResponse<Movie> = TMDBService.shared.fetch(.accountWatchlistMovies(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
-                async let tvResponse: TMDBResponse<TVShow> = TMDBService.shared.fetch(.accountWatchlistTV(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
+                async let moviesResponse: TMDBResponse<Movie> = client.fetch(.accountWatchlistMovies(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
+                async let tvResponse: TMDBResponse<TVShow> = client.fetch(.accountWatchlistTV(accountId: accountId, sessionId: sessionId), bypassCache: bypassCache)
 
                 let (movies, tv) = try await (moviesResponse, tvResponse)
                 mixedItems = movies.results.map { MixedMediaItem(from: $0) } + tv.results.map { MixedMediaItem(from: $0) }
 
             default:
-                return nil
+                return .empty
             }
 
             // Filter out items without poster images and sort by ID (most recent first)
             let filteredItems = mixedItems
-                .filter { $0.posterPath != nil && !$0.posterPath!.isEmpty }
+                .filter { $0.posterPath?.isEmpty == false }
                 .sorted { $0.id > $1.id }
 
             // Don't show empty sections
-            guard !filteredItems.isEmpty else { return nil }
+            guard !filteredItems.isEmpty else { return .empty }
 
             // For mixed sections, show dates if either movie or TV dates are enabled
             let showDates = settings.showMovieDates || settings.showTVDates
             let showRatings = settings.showMovieRatings || settings.showTVRatings
 
-            return DiscoverSection(
+            return .loaded(DiscoverSection(
                 id: listDef.id,
                 title: listDef.title,
                 items: filteredItems,
@@ -221,30 +285,30 @@ class DiscoverViewModel: ObservableObject {
                 type: .mixed,
                 showRating: showRatings,
                 showSubtitle: showDates
-            )
+            ))
         } catch {
             Log.data.error("Failed to fetch mixed section \(listDef.title): \(error.localizedDescription)")
-            return nil
+            return .failed(error)
         }
     }
 
-    private func fetchCustomListSection(listId: Int, listName: String, settings: DiscoverSettings, bypassCache: Bool) async -> DiscoverSection? {
+    private func fetchCustomListSection(listId: Int, listName: String, settings: DiscoverSettings, bypassCache: Bool) async -> SectionOutcome {
         do {
-            let response: TMDBListDetail = try await TMDBService.shared.fetch(.v4ListDetails(listId: listId), bypassCache: bypassCache)
+            let response: TMDBListDetail = try await client.fetch(.v4ListDetails(listId: listId), bypassCache: bypassCache)
 
             let mixedItems = response.results.map { MixedMediaItem(from: $0) }
 
             // Filter out items without poster images
-            let filteredItems = mixedItems.filter { $0.posterPath != nil && !$0.posterPath!.isEmpty }
+            let filteredItems = mixedItems.filter { $0.posterPath?.isEmpty == false }
 
             // Don't show empty sections
-            guard !filteredItems.isEmpty else { return nil }
+            guard !filteredItems.isEmpty else { return .empty }
 
             // For mixed sections, show dates if either movie or TV dates are enabled
             let showDates = settings.showMovieDates || settings.showTVDates
             let showRatings = settings.showMovieRatings || settings.showTVRatings
 
-            return DiscoverSection(
+            return .loaded(DiscoverSection(
                 id: "custom-\(listId)",
                 title: listName,
                 items: filteredItems,
@@ -252,10 +316,10 @@ class DiscoverViewModel: ObservableObject {
                 type: .mixed,
                 showRating: showRatings,
                 showSubtitle: showDates
-            )
+            ))
         } catch {
             Log.data.error("Failed to fetch custom list \(listName): \(error.localizedDescription)")
-            return nil
+            return .failed(error)
         }
     }
 
@@ -315,7 +379,9 @@ class DiscoverViewModel: ObservableObject {
             // These are handled by fetchMixedSection
             return nil
         default:
-            return .popularMovies
+            // A typo or new list definition shouldn't silently show the wrong data
+            Log.data.error("No endpoint for discover list \(endpointName, privacy: .public)")
+            return nil
         }
     }
 }

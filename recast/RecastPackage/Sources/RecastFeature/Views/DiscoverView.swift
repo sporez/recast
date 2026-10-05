@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DiscoverView: View {
-    @StateObject private var viewModel = DiscoverViewModel()
+    @State private var viewModel = DiscoverViewModel()
     @StateObject private var authManager = AuthManager.shared
     @State private var showingSettings = false
     @State private var showingAccount = false
@@ -14,29 +14,43 @@ struct DiscoverView: View {
                 Color(uiColor: .systemBackground)
                     .ignoresSafeArea()
                 
-                if viewModel.isLoading {
-                    ProgressView()
-                        .scaleEffect(1.5)
-                } else if let error = viewModel.errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.largeTitle)
-                            .foregroundStyle(.orange)
-                        Text("Something went wrong")
-                            .font(.headline)
-                        Text(error)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                        Button("Retry") {
-                            Task { await viewModel.loadData() }
+                if viewModel.sections.isEmpty {
+                    if viewModel.isLoading {
+                        ProgressView()
+                            .scaleEffect(1.5)
+                    } else if let error = viewModel.errorMessage {
+                        ContentUnavailableView {
+                            Label("Something Went Wrong", systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Try Again") {
+                                Task { await viewModel.loadData(bypassCache: true) }
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.bordered)
+                    } else {
+                        ContentUnavailableView {
+                            Label("No Lists Enabled", systemImage: "rectangle.stack")
+                        } description: {
+                            Text("Choose which lists appear on Discover in Settings.")
+                        } actions: {
+                            Button("Open Settings") {
+                                showingSettings = true
+                            }
+                            .buttonStyle(.bordered)
+                        }
                     }
-                    .padding()
                 } else {
                     ScrollView {
                         VStack(spacing: isCompactMode ? 16 : 24) {
+                            if let error = viewModel.errorMessage {
+                                RefreshErrorBanner(message: error) {
+                                    Task { await viewModel.loadData(bypassCache: true) }
+                                }
+                                .padding(.horizontal)
+                            }
+
                             ForEach(viewModel.sections) { section in
                                 AnyMediaSection(
                                     sectionId: section.id,
@@ -131,10 +145,30 @@ struct DiscoverView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .discoverSettingsChanged)) { _ in
-            Task {
-                await viewModel.loadData()
-            }
+            viewModel.settingsDidChange()
         }
+    }
+}
+
+/// Inline notice shown above existing content when a refresh fails.
+struct RefreshErrorBanner: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Retry", action: retry)
+                .font(.subheadline.bold())
+        }
+        .padding(12)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -194,14 +228,11 @@ struct AnyMediaSection: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: isCompact ? 10 : 16) {
-                    ForEach(items, id: \.id) { item in
+                    // Movies and TV shows can share a numeric id, so key by type and id
+                    ForEach(items.map { item in (key: "\((item as? MixedMediaItem)?.mediaType ?? type)-\(item.id)", item: item) }, id: \.key) { entry in
+                        let item = entry.item
                         // For mixed sections, get the actual media type from MixedMediaItem
-                        let itemType: MediaType = {
-                            if let mixedItem = item as? MixedMediaItem {
-                                return mixedItem.mediaType
-                            }
-                            return type
-                        }()
+                        let itemType: MediaType = (item as? MixedMediaItem)?.mediaType ?? type
 
                         PosterCard(
                             title: item.titleOrName,
