@@ -37,8 +37,9 @@ final class SearchViewModel {
             results.reset()
             return
         }
-        // Returning to the tab re-runs the task; keep what's already loaded
-        if query == activeQuery && (results.hasLoaded || results.isLoading) {
+        // Returning to the tab re-runs the task; keep what's already loaded. An in-flight
+        // load for the same query is restarted, since this task replaced (and cancelled) it.
+        if query == activeQuery && results.hasLoaded {
             return
         }
 
@@ -168,6 +169,15 @@ struct SearchResult: Codable, Sendable {
             tv = nil
             person = nil
         }
+    }
+
+    /// Writes the wrapped item's fields alongside media_type so cached search pages decode again.
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(mediaType, forKey: .mediaType)
+        try movie?.encode(to: encoder)
+        try tv?.encode(to: encoder)
+        try person?.encode(to: encoder)
     }
 }
 

@@ -26,7 +26,7 @@ struct PaginationFooter<Item>: View {
                 .frame(maxWidth: .infinity)
                 .padding()
                 // Re-runs after each page so a short page keeps filling the screen
-                .task(id: results.items.count) {
+                .task(id: results.currentPage) {
                     await results.loadNextPage()
                 }
         }

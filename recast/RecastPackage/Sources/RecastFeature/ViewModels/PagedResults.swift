@@ -26,6 +26,8 @@ final class PagedResults<Item> {
     /// Bumped on reset so responses from a previous feed are discarded
     @ObservationIgnored private var generation = 0
 
+    private static var maxConsecutiveEmptyPages: Int { 5 }
+
     init(key: @escaping (Item) -> AnyHashable, fetcher: @escaping Fetcher) {
         self.key = key
         self.fetcher = fetcher
@@ -52,13 +54,21 @@ final class PagedResults<Item> {
         }
 
         do {
-            let page = try await fetcher(currentPage + 1)
-            guard generation == self.generation, !Task.isCancelled else { return }
-            // Popular/trending feeds shift between requests, so the same title can appear on two pages
-            items += page.items.filter { seenKeys.insert(key($0)).inserted }
-            currentPage += 1
-            totalPages = page.totalPages
-            hasLoaded = true
+            // A page can contribute nothing (all duplicates, or every result filtered out);
+            // keep going a few pages so the list doesn't stall with nothing new to show
+            var emptyPages = 0
+            repeat {
+                let page = try await fetcher(currentPage + 1)
+                guard generation == self.generation, !Task.isCancelled else { return }
+                // Popular/trending feeds shift between requests, so the same title can appear on two pages
+                let newItems = page.items.filter { seenKeys.insert(key($0)).inserted }
+                items += newItems
+                currentPage += 1
+                totalPages = page.totalPages
+                hasLoaded = true
+                emptyPages = newItems.isEmpty ? emptyPages + 1 : 0
+                if !newItems.isEmpty { break }
+            } while canLoadMore && emptyPages < Self.maxConsecutiveEmptyPages
         } catch {
             guard generation == self.generation, !error.isCancellation else { return }
             errorMessage = error.localizedDescription
