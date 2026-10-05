@@ -121,6 +121,7 @@ private struct CacheEntry: Codable {
 private struct MemoryEntry {
     let entry: CacheEntry
     let scope: CacheScope
+    var lastAccess = Date()
 }
 
 // MARK: - Cache Service
@@ -132,6 +133,18 @@ actor CacheService {
     private var configuration: CacheConfiguration
     private let diskCacheURL: URL
     private var cacheStats = CacheStats()
+    private var writesSinceDiskCheck = 0
+
+    /// Expired entries are kept this long so they can be shown when offline.
+    static let staleRetention: TimeInterval = 7 * 24 * 3600
+    private static let diskCheckInterval = 25
+
+    // Binary plists store Data natively; JSON would base64 it (~33% larger)
+    private static let diskEncoder: PropertyListEncoder = {
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        return encoder
+    }()
 
     struct CacheStats: Sendable {
         var hits: Int = 0
@@ -173,7 +186,8 @@ actor CacheService {
 
     // MARK: - Cache Operations
 
-    func get<T: Codable & Sendable>(_ endpoint: TMDBEndpoint) async -> T? {
+    /// - Parameter allowExpired: Return an entry past its TTL (used as an offline fallback).
+    func get<T: Codable & Sendable>(_ endpoint: TMDBEndpoint, allowExpired: Bool = false) async -> T? {
         let key = Self.cacheKey(for: endpoint)
         let ttl = configuration.ttl(for: endpoint)
 
@@ -181,8 +195,10 @@ actor CacheService {
         guard ttl > 0 else { return nil }
 
         // Check memory cache first
-        if let cached = memoryCache[key], !cached.entry.isExpired {
+        if var cached = memoryCache[key], allowExpired || !cached.entry.isExpired {
             if let decoded = try? JSONDecoder().decode(T.self, from: cached.entry.data) {
+                cached.lastAccess = Date()
+                memoryCache[key] = cached
                 cacheStats.hits += 1
                 return decoded
             }
@@ -190,9 +206,7 @@ actor CacheService {
 
         // Check disk cache
         let fileURL = fileURL(forKey: key, scope: endpoint.cacheScope)
-        if let data = try? Data(contentsOf: fileURL),
-           let entry = try? JSONDecoder().decode(CacheEntry.self, from: data),
-           !entry.isExpired {
+        if let entry = readEntry(at: fileURL), allowExpired || !entry.isExpired {
             if let decoded = try? JSONDecoder().decode(T.self, from: entry.data) {
                 // Restore to memory cache
                 memoryCache[key] = MemoryEntry(entry: entry, scope: endpoint.cacheScope)
@@ -219,12 +233,17 @@ actor CacheService {
         memoryCache[key] = MemoryEntry(entry: entry, scope: endpoint.cacheScope)
 
         // Written on the actor so a later invalidate can't be overtaken by a pending write
-        if let entryData = try? JSONEncoder().encode(entry),
+        if let entryData = try? Self.diskEncoder.encode(entry),
            (try? entryData.write(to: fileURL(forKey: key, scope: endpoint.cacheScope), options: .atomic)) != nil {
             cacheStats.diskWrites += 1
+            writesSinceDiskCheck += 1
         }
 
         enforceMemoryLimit()
+        if writesSinceDiskCheck >= Self.diskCheckInterval {
+            writesSinceDiskCheck = 0
+            await enforceDiskLimit()
+        }
     }
 
     // MARK: - Cache Invalidation
@@ -299,6 +318,16 @@ actor CacheService {
             .appendingPathComponent(Self.fileName(forKey: key))
     }
 
+    /// Reads a disk entry, deleting files that can't be decoded (e.g. an older format).
+    private func readEntry(at fileURL: URL) -> CacheEntry? {
+        guard let data = try? Data(contentsOf: fileURL) else { return nil }
+        guard let entry = try? PropertyListDecoder().decode(CacheEntry.self, from: data) else {
+            try? FileManager.default.removeItem(at: fileURL)
+            return nil
+        }
+        return entry
+    }
+
     private func cacheFiles(includingPropertiesForKeys keys: [URLResourceKey]) -> [URL] {
         CacheScope.allCases.flatMap { scope in
             (try? FileManager.default.contentsOfDirectory(
@@ -311,8 +340,8 @@ actor CacheService {
         let currentSize = memoryCache.values.reduce(0) { $0 + $1.entry.data.count }
 
         if currentSize > configuration.maxMemoryCacheSize {
-            // Remove oldest entries until we're under the limit
-            let sorted = memoryCache.sorted { $0.value.entry.timestamp < $1.value.entry.timestamp }
+            // Remove least recently used entries until we're under the limit
+            let sorted = memoryCache.sorted { $0.value.lastAccess < $1.value.lastAccess }
             var removed = 0
 
             for (key, cached) in sorted {
@@ -328,22 +357,24 @@ actor CacheService {
 
     private func cleanupExpiredEntries() async {
         // Clean memory cache
-        let expiredKeys = memoryCache.filter { $0.value.entry.isExpired }.map { $0.key }
+        let expiredKeys = memoryCache.filter { isPastRetention($0.value.entry) }.map { $0.key }
         for key in expiredKeys {
             memoryCache.removeValue(forKey: key)
         }
 
         // Clean disk cache
         for file in cacheFiles(includingPropertiesForKeys: []) {
-            if let data = try? Data(contentsOf: file),
-               let entry = try? JSONDecoder().decode(CacheEntry.self, from: data),
-               entry.isExpired {
+            if let entry = readEntry(at: file), isPastRetention(entry) {
                 try? FileManager.default.removeItem(at: file)
             }
         }
 
         // Enforce disk size limit
         await enforceDiskLimit()
+    }
+
+    private func isPastRetention(_ entry: CacheEntry) -> Bool {
+        Date().timeIntervalSince(entry.timestamp) > entry.ttl + Self.staleRetention
     }
 
     private func enforceDiskLimit() async {

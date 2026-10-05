@@ -248,10 +248,36 @@ actor TMDBService {
             return cached
         }
 
-        let data = try await perform(endpoint, method: "GET")
+        let data: Data
+        do {
+            data = try await perform(endpoint, method: "GET")
+        } catch {
+            // Offline or TMDB down: show the last copy we have rather than an error.
+            // Pull-to-refresh (bypassCache) still reports the failure.
+            if !bypassCache, Self.isUnreachable(error), let stale: T = await cache.get(endpoint, allowExpired: true) {
+                Log.network.info("Serving cached \(endpoint.path) after: \(error.localizedDescription)")
+                return stale
+            }
+            throw error
+        }
         let result: T = try decode(data, for: endpoint)
         await cache.set(result, for: endpoint)
         return result
+    }
+
+    /// Connectivity failures and server errors, where cached data beats an error screen.
+    static func isUnreachable(_ error: Error) -> Bool {
+        if case TMDBError.http(let status, _) = error {
+            return status >= 500
+        }
+        guard let urlError = error as? URLError else { return false }
+        switch urlError.code {
+        case .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost,
+             .cannotConnectToHost, .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff:
+            return true
+        default:
+            return false
+        }
     }
 
     func post<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T {

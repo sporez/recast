@@ -73,3 +73,36 @@ extension Movie {
         try! JSONDecoder().decode(Movie.self, from: Data(#"{"id": \#(id), "title": "\#(title)"}"#.utf8))
     }
 }
+
+@Suite("CacheService offline fallback")
+struct CacheServiceFallbackTests {
+    @Test func expiredEntriesAreOnlyReturnedWhenAllowed() async throws {
+        var configuration = CacheConfiguration()
+        configuration.trendingTTL = 0.01
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CacheFallback-\(UUID().uuidString)", isDirectory: true)
+        let cache = CacheService(directory: directory, configuration: configuration)
+        let sample = TMDBResponse(page: 1, results: [Movie.sample(id: 9)], totalPages: 1, totalResults: 1)
+
+        await cache.set(sample, for: .trendingMovies)
+        try await Task.sleep(for: .milliseconds(50))
+
+        let fresh: TMDBResponse<Movie>? = await cache.get(.trendingMovies)
+        let stale: TMDBResponse<Movie>? = await cache.get(.trendingMovies, allowExpired: true)
+        #expect(fresh == nil)
+        #expect(stale?.results.first?.id == 9)
+
+        // Also from disk in a new instance
+        let fromDisk: TMDBResponse<Movie>? = await CacheService(directory: directory, configuration: configuration)
+            .get(.trendingMovies, allowExpired: true)
+        #expect(fromDisk?.results.first?.id == 9)
+    }
+
+    @Test func onlyConnectivityAndServerErrorsFallBack() {
+        #expect(TMDBService.isUnreachable(URLError(.notConnectedToInternet)))
+        #expect(TMDBService.isUnreachable(TMDBError.http(status: 503, message: nil)))
+        #expect(!TMDBService.isUnreachable(TMDBError.http(status: 401, message: nil)))
+        #expect(!TMDBService.isUnreachable(URLError(.cancelled)))
+        #expect(!TMDBService.isUnreachable(TMDBError.decodingError))
+    }
+}
