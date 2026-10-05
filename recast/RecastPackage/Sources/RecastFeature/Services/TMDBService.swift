@@ -242,7 +242,8 @@ actor TMDBService {
         
         var request = URLRequest(url: url)
         // Use authorized v4 token if available, otherwise fall back to read-only token
-        let v4Token = await MainActor.run { AuthManager.shared.authorizedV4AccessToken } ?? TMDBConfig.v4AccessToken
+        let authorizedToken = await MainActor.run { AuthManager.shared.authorizedV4AccessToken }
+        let v4Token = authorizedToken ?? TMDBConfig.v4AccessToken
         if !v4Token.isEmpty {
             request.addValue("Bearer \(v4Token)", forHTTPHeaderField: "Authorization")
         }
@@ -257,8 +258,9 @@ actor TMDBService {
             if let str = String(data: data, encoding: .utf8) {
                  print("API Error (\(httpResponse.statusCode)) for \(endpoint): \(str)")
             }
-            // If 401 on v4 endpoint, the v4 token has expired
-            if httpResponse.statusCode == 401 && version == .v4 {
+            // A 401 only means the authorized token expired if that token was the one sent;
+            // otherwise it's the read token, and clearing write credentials would be wrong.
+            if httpResponse.statusCode == 401 && version == .v4 && authorizedToken != nil {
                 await MainActor.run {
                     AuthManager.shared.clearV4Credentials()
                 }

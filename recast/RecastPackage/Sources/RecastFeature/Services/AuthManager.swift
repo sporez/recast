@@ -48,6 +48,8 @@ public class AuthManager: NSObject, ObservableObject {
     private let v4AccessTokenKey = "tmdb_v4_access_token"
     private let v4AccountIdKey = "tmdb_v4_account_id"
     private let redirectScheme = "recast"
+    /// Retained while the web sign-in sheet is on screen
+    private var webAuthSession: ASWebAuthenticationSession?
 
     /// Returns the authorized v4 access token (with write permissions) if available
     public var authorizedV4AccessToken: String? {
@@ -126,6 +128,9 @@ public class AuthManager: NSObject, ObservableObject {
         isAuthenticated = false
         hasV4WriteAccess = false
         currentUser = nil
+        Task {
+            await TMDBService.shared.invalidateUserCache()
+        }
     }
 
     /// Clears only v4 credentials (called when v4 token expires)
@@ -158,10 +163,11 @@ public class AuthManager: NSObject, ObservableObject {
                 let (accessToken, accountId) = try await createV4AccessToken(requestToken: requestToken)
 
                 // Step 4: Save to Keychain
-                keychain.save(accessToken, service: v4AccessTokenKey, account: "tmdb")
-                if let accountId = accountId {
-                    keychain.save(accountId, service: v4AccountIdKey, account: "tmdb")
+                guard let accountId, !accountId.isEmpty else {
+                    throw AuthError.apiError("TMDB did not return an account ID")
                 }
+                keychain.save(accessToken, service: v4AccessTokenKey, account: "tmdb")
+                keychain.save(accountId, service: v4AccountIdKey, account: "tmdb")
 
                 hasV4WriteAccess = true
 
@@ -250,11 +256,12 @@ public class AuthManager: NSObject, ObservableObject {
                 print("Fetch user error: Status \(httpResponse.statusCode)")
                 if let str = String(data: data, encoding: .utf8) { print("Body: \(str)") }
                 
-                // If unauthorized, the session is likely invalid
-                if httpResponse.statusCode == 401 || httpResponse.statusCode == 403 {
-                    await MainActor.run {
-                        self.logout()
-                    }
+                // Only a rejected session should sign the user out. An invalid API key
+                // (e.g. a typo in Settings) also returns 401 but leaves the session valid.
+                if let status = try? JSONDecoder().decode(TMDBErrorResponse.self, from: data),
+                   let code = status.statusCode,
+                   Self.invalidSessionStatusCodes.contains(code) {
+                    logout()
                 }
                 return
             }
@@ -266,6 +273,10 @@ public class AuthManager: NSObject, ObservableObject {
         }
     }
     
+    /// TMDB status codes meaning the session itself was rejected:
+    /// 3 = authentication failed, 17 = session denied.
+    static let invalidSessionStatusCodes: Set<Int> = [3, 17]
+
     private func createRequestToken() async throws -> String {
         let urlString = "https://api.themoviedb.org/3/authentication/token/new?api_key=\(apiKey)"
         guard let url = URL(string: urlString) else { throw AuthError.invalidURL }
@@ -320,7 +331,8 @@ public class AuthManager: NSObject, ObservableObject {
     
     private func authenticate(url: URL, callbackURLScheme: String) async throws -> URL {
         return try await withCheckedThrowingContinuation { continuation in
-            let session = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackURLScheme) { callbackURL, error in
+            let session = ASWebAuthenticationSession(url: url, callback: .customScheme(callbackURLScheme)) { [weak self] callbackURL, error in
+                Task { @MainActor in self?.webAuthSession = nil }
                 if let error = error {
                     continuation.resume(throwing: error)
                     return
@@ -331,9 +343,13 @@ public class AuthManager: NSObject, ObservableObject {
                 }
                 continuation.resume(returning: callbackURL)
             }
-            
+
             session.presentationContextProvider = self
-            session.start()
+            webAuthSession = session
+            if !session.start() {
+                webAuthSession = nil
+                continuation.resume(throwing: AuthError.couldNotStartSignIn)
+            }
         }
     }
 }
@@ -342,6 +358,11 @@ public class AuthManager: NSObject, ObservableObject {
 
 extension AuthManager: ASWebAuthenticationPresentationContextProviding {
     public func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        if let window = scene?.keyWindow ?? scene?.windows.first {
+            return window
+        }
         return ASPresentationAnchor()
     }
 }
@@ -351,12 +372,14 @@ extension AuthManager: ASWebAuthenticationPresentationContextProviding {
 enum AuthError: Error, LocalizedError {
     case invalidURL
     case invalidCallback
+    case couldNotStartSignIn
     case apiError(String)
     
     var errorDescription: String? {
         switch self {
         case .invalidURL: return "Invalid URL"
         case .invalidCallback: return "Authentication was canceled or failed"
+        case .couldNotStartSignIn: return "Couldn't open the TMDB sign-in page. Please try again."
         case .apiError(let msg): return msg
         }
     }
