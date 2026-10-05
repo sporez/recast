@@ -1,11 +1,11 @@
 import Foundation
 
-struct WatchProviderResponse: Codable {
+struct WatchProviderResponse: Codable, Sendable {
     let id: Int
     let results: [String: WatchProviderResult]
 }
 
-struct WatchProviderResult: Codable {
+struct WatchProviderResult: Codable, Sendable {
     let link: String?
     let flatrate: [WatchProvider]?
     let rent: [WatchProvider]?
@@ -14,7 +14,7 @@ struct WatchProviderResult: Codable {
     let free: [WatchProvider]?
 }
 
-struct WatchProvider: Codable, Identifiable, Hashable {
+struct WatchProvider: Codable, Identifiable, Hashable, Sendable {
     let providerId: Int
     let providerName: String
     let logoPath: String?

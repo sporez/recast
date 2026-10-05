@@ -6,14 +6,14 @@ struct WatchProvidersView: View {
     let title: String
     let posterPath: String?
     @Environment(\.dismiss) var dismiss
-    @StateObject private var viewModel: WatchProvidersViewModel
+    @State private var viewModel: WatchProvidersViewModel
     
     init(id: Int, type: MediaType, title: String, posterPath: String?) {
         self.id = id
         self.type = type
         self.title = title
         self.posterPath = posterPath
-        _viewModel = StateObject(wrappedValue: WatchProvidersViewModel(id: id, type: type))
+        _viewModel = State(initialValue: WatchProvidersViewModel(id: id, type: type))
     }
     
     var body: some View {
@@ -64,8 +64,19 @@ struct WatchProvidersView: View {
                             }
                         }
                         .padding(.horizontal)
-                    } else if viewModel.error != nil {
-                        ContentUnavailableView("No Providers Found", systemImage: "tv.slash", description: Text("We couldn't find any watch providers for this title in your region."))
+                    } else if let error = viewModel.error {
+                        ContentUnavailableView {
+                            Label("Couldn't Load Providers", systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Try Again") {
+                                Task { await viewModel.load() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                        }
+                    } else if viewModel.isUnavailableInRegion {
+                        ContentUnavailableView("No Providers Found", systemImage: "tv.slash", description: Text("We couldn't find any watch providers for this title in your region (\(viewModel.region))."))
                     }
                 }
             }
@@ -78,6 +89,7 @@ struct WatchProvidersView: View {
                     } label: {
                         Image(systemName: "xmark")
                     }
+                    .accessibilityLabel("Close")
                 }
             }
         }
@@ -128,36 +140,46 @@ struct ProviderSection: View {
 }
 
 @MainActor
-class WatchProvidersViewModel: ObservableObject {
-    @Published var providerResult: WatchProviderResult?
-    @Published var isLoading = false
-    @Published var error: String?
-    
-    private let id: Int
-    private let type: MediaType
-    
-    init(id: Int, type: MediaType) {
+@Observable
+final class WatchProvidersViewModel {
+    private(set) var providerResult: WatchProviderResult?
+    private(set) var isLoading = false
+    private(set) var error: String?
+    /// The load succeeded but TMDB has no providers for the user's region
+    private(set) var isUnavailableInRegion = false
+
+    let region: String
+    @ObservationIgnored private let id: Int
+    @ObservationIgnored private let type: MediaType
+    @ObservationIgnored private let client: any TMDBClient
+
+    init(id: Int, type: MediaType, region: String = WatchProvidersViewModel.currentRegion,
+         client: any TMDBClient = TMDBService.shared) {
         self.id = id
         self.type = type
+        self.region = region
+        self.client = client
     }
-    
+
+    /// Providers are listed per country; use the device's region (US if it has none).
+    nonisolated static var currentRegion: String {
+        Locale.current.region?.identifier ?? "US"
+    }
+
     func load() async {
         isLoading = true
         error = nil
-        
+        isUnavailableInRegion = false
+        defer { isLoading = false }
+
         do {
-            let response: WatchProviderResponse = try await TMDBService.shared.fetch(.watchProviders(id: id, type: type))
-            // Default to US for now, could be dynamic later
-            if let usResult = response.results["US"] {
-                self.providerResult = usResult
-            } else {
-                 // Fallback or empty
-                 self.error = "No providers for US"
-            }
+            let response: WatchProviderResponse = try await client.fetch(.watchProviders(id: id, type: type))
+            providerResult = response.results[region]
+            isUnavailableInRegion = providerResult == nil
         } catch {
-            self.error = error.localizedDescription
+            if !error.isCancellation {
+                self.error = error.localizedDescription
+            }
         }
-        
-        isLoading = false
     }
 }
