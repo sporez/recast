@@ -214,6 +214,7 @@ struct AccountView: View {
                 }
             }
             .interactiveDismissDisabled(apiKey.isEmpty)
+            .authErrorAlert()
             .navigationDestination(for: MediaDestination.self) { destination in
                 switch destination {
                 case .movie(let id):
@@ -294,6 +295,7 @@ struct AccountView: View {
             customLists.removeAll { $0.id == list.id }
         } catch {
             Log.data.error("Failed to delete list: \(error.localizedDescription)")
+            authManager.errorMessage = "Couldn't delete \(list.name). \(error.localizedDescription)"
         }
         listToDelete = nil
     }

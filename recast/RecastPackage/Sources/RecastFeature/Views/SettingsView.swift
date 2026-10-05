@@ -5,6 +5,7 @@ struct SettingsView: View {
     @State private var discoverSettings: DiscoverSettings = DiscoverSettings.load()
     @State private var customLists: [TMDBList] = []
     @State private var isLoadingCustomLists = false
+    @State private var customListsError: String?
     @StateObject private var authManager = AuthManager.shared
     @Environment(\.dismiss) var dismiss
     @State private var showAdvancedSettings = false
@@ -187,6 +188,18 @@ struct SettingsView: View {
                 }
 
                                 Section {
+                                    if let customListsError {
+                                        HStack {
+                                            Label("Couldn't load your custom lists. \(customListsError)", systemImage: "exclamationmark.triangle")
+                                                .font(.footnote)
+                                                .foregroundStyle(.secondary)
+                                            Spacer()
+                                            Button("Retry") {
+                                                Task { await loadCustomLists() }
+                                            }
+                                            .font(.footnote.bold())
+                                        }
+                                    }
 
                                     ForEach(discoverSettings.allItemsOrdered(customLists: customLists)) { item in
 
@@ -292,6 +305,7 @@ struct SettingsView: View {
     private func loadCustomLists() async {
         guard let v4AccountId = authManager.v4AccountId else { return }
         isLoadingCustomLists = true
+        customListsError = nil
 
         do {
             let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
@@ -307,6 +321,7 @@ struct SettingsView: View {
             }
         } catch {
             Log.data.error("Failed to load custom lists: \(error.localizedDescription)")
+            customListsError = error.localizedDescription
         }
 
         isLoadingCustomLists = false

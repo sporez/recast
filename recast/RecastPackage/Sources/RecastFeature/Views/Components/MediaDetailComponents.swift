@@ -115,3 +115,28 @@ extension View {
         modifier(AccountToastModifier(account: account))
     }
 }
+
+/// Presents AuthManager's sign-in, authorization and account errors, which would otherwise go unseen.
+private struct AuthErrorAlertModifier: ViewModifier {
+    @ObservedObject private var authManager = AuthManager.shared
+
+    func body(content: Content) -> some View {
+        content.alert(
+            "Something Went Wrong",
+            isPresented: Binding(
+                get: { authManager.errorMessage != nil },
+                set: { if !$0 { authManager.errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(authManager.errorMessage ?? "")
+        }
+    }
+}
+
+extension View {
+    func authErrorAlert() -> some View {
+        modifier(AuthErrorAlertModifier())
+    }
+}

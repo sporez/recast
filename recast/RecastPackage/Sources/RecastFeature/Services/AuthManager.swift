@@ -112,7 +112,9 @@ public class AuthManager: NSObject, ObservableObject {
                 
             } catch {
                 Log.auth.error("Login error: \(error.localizedDescription)")
-                errorMessage = error.localizedDescription
+                if !Self.isUserCancellation(error) {
+                    errorMessage = error.localizedDescription
+                }
             }
         }
     }
@@ -172,7 +174,9 @@ public class AuthManager: NSObject, ObservableObject {
 
             } catch {
                 Log.auth.error("v4 Authorization error: \(error.localizedDescription)")
-                errorMessage = "Failed to authorize list access: \(error.localizedDescription)"
+                if !Self.isUserCancellation(error) {
+                    errorMessage = "Failed to authorize list access: \(error.localizedDescription)"
+                }
             }
         }
     }
@@ -267,6 +271,11 @@ public class AuthManager: NSObject, ObservableObject {
         }
     }
     
+    /// Closing the sign-in sheet isn't an error worth reporting
+    private static func isUserCancellation(_ error: Error) -> Bool {
+        (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+    }
+
     /// TMDB status codes meaning the session itself was rejected:
     /// 3 = authentication failed, 17 = session denied.
     static let invalidSessionStatusCodes: Set<Int> = [3, 17]
