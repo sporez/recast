@@ -22,7 +22,6 @@ public struct ContentView: View {
         }
         .task {
             // Fetch dynamic configuration (e.g. image base URL)
-            TMDBConfig.clearLegacyBaseURL()
             await TMDBService.shared.fetchConfiguration()
         }
     }

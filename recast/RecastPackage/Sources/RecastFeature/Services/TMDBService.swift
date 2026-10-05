@@ -628,43 +628,6 @@ public struct CreateListResponse: Codable, Sendable {
 }
 
 // v3 List Models
-public struct V3ListResponse: Codable, Sendable {
-    public let page: Int
-    public let results: [V3List]
-    public let totalPages: Int
-    public let totalResults: Int
-    
-    enum CodingKeys: String, CodingKey {
-        case page, results
-        case totalPages = "total_pages"
-        case totalResults = "total_results"
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        page = try container.decodeIfPresent(Int.self, forKey: .page) ?? 1
-        results = try container.decodeIfPresent(LossyArray<V3List>.self, forKey: .results)?.elements ?? []
-        totalPages = try container.decodeIfPresent(Int.self, forKey: .totalPages) ?? 1
-        totalResults = try container.decodeIfPresent(Int.self, forKey: .totalResults) ?? results.count
-    }
-}
-
-public struct V3List: Codable, Identifiable, Sendable {
-    public let id: Int
-    public let name: String
-    public let description: String?
-    public let posterPath: String?
-    public let itemCount: Int
-    public let listType: String
-    
-    enum CodingKeys: String, CodingKey {
-        case id, name, description
-        case posterPath = "poster_path"
-        case itemCount = "item_count"
-        case listType = "list_type"
-    }
-}
-
 public struct V3ListDetail: Codable, Sendable {
     public let id: String
     public let name: String

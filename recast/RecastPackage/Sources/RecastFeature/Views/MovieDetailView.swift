@@ -124,10 +124,7 @@ struct MovieDetailView: View {
                 }
             }
         }
-        .sheet(item: $safariURL) { url in
-            SafariView(url: url)
-                .ignoresSafeArea()
-        }
+        .safariSheet(url: $safariURL)
         .sheet(isPresented: $showSpoilerSettings) {
             SpoilerSettingsView(title: viewModel.movie?.title ?? "Movie", settings: $settings.spoilers)
         }

@@ -121,12 +121,8 @@ final class MediaAccountModel {
         // v3 lists fill in anything v4 didn't return
         if let accountId = session.accountId {
             do {
-                let response: V3ListResponse = try await client.fetch(.accountLists(accountId: accountId, sessionId: session.sessionId))
-                for list in response.results where !lists.contains(where: { $0.id == list.id }) {
-                    lists.append(TMDBList(id: list.id, name: list.name, description: list.description ?? "",
-                                          posterPath: list.posterPath, backdropPath: nil, itemCount: list.itemCount,
-                                          averageRating: nil, runtime: nil, isPublic: true))
-                }
+                let response: TMDBListResponse = try await client.fetch(.accountLists(accountId: accountId, sessionId: session.sessionId))
+                lists += response.results.filter { list in !lists.contains { $0.id == list.id } }
             } catch {
                 Log.data.error("Error loading v3 custom lists: \(error.localizedDescription)")
             }

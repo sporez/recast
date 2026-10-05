@@ -50,7 +50,6 @@ struct TMDBConfig {
         credentialCache.withLock { $0[key] = trimmed }
     }
 
-    private static let legacyBaseURLStorageKey = "tmdb_api_base_url"
     static let apiBaseURL = "https://api.themoviedb.org"
     
     private static let imageBaseURLStorageKey = "tmdb_image_base_url"
@@ -73,10 +72,6 @@ struct TMDBConfig {
         return "https://image.tmdb.org/t/p/"
     }
 
-    static func clearLegacyBaseURL() {
-        UserDefaults.standard.removeObject(forKey: legacyBaseURLStorageKey)
-    }
-    
     // Helper to get image URL with size
     static func imageURL(path: String?, size: ImageSize = .w500) -> URL? {
         guard let path = path, !path.isEmpty else { return nil }

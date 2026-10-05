@@ -153,10 +153,7 @@ struct TVDetailView: View {
                 }
             }
         }
-        .sheet(item: $safariURL) { url in
-            SafariView(url: url)
-                .ignoresSafeArea()
-        }
+        .safariSheet(url: $safariURL)
         .sheet(isPresented: $showSpoilerSettings) {
             SpoilerSettingsView(title: viewModel.show?.name ?? "TV Show", settings: $settings.spoilers)
         }

@@ -24,8 +24,7 @@ public struct TMDBUser: Codable, Identifiable {
     }
     
     public var avatarUrl: URL? {
-        guard let path = avatar.tmdb.avatarPath else { return nil }
-        return URL(string: "https://image.tmdb.org/t/p/w200\(path)")
+        TMDBConfig.imageURL(path: avatar.tmdb.avatarPath, size: .w185)
     }
 }
 

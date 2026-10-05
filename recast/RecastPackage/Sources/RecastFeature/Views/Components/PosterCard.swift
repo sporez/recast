@@ -179,7 +179,10 @@ enum MediaDestination: Hashable {
         case .movie: self = .movie(id)
         case .tv: self = .tv(id)
         case .person: self = .person(id)
-        case .mixed: self = .movie(id)  // Mixed items should use their actual type, not this initializer
+        case .mixed:
+            // Mixed sections must pass each item's real type
+            assertionFailure("MediaDestination needs a concrete media type")
+            self = .movie(id)
         }
     }
 }

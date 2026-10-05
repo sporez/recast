@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import RecastFeature
 
@@ -8,7 +9,7 @@ struct ListsViewModelTests {
     let session = AccountSession(sessionId: "s", accountId: 1, v4AccountId: nil)
 
     @Test func signedOutClearsPreviousLists() async {
-        var signedIn = true
+        let signedIn = Mutex(true)
         let session = self.session
         let client = StubTMDBClient { _, endpoint in
             switch endpoint {
@@ -17,12 +18,12 @@ struct ListsViewModelTests {
             default: return JSON.page([])
             }
         }
-        let viewModel = ListsViewModel(client: client, sessionProvider: { signedIn ? session : nil })
+        let viewModel = ListsViewModel(client: client, sessionProvider: { signedIn.withLock { $0 } ? session : nil })
 
         await viewModel.load()
         #expect(viewModel.allLists.map(\.id) == ["favorites"])
 
-        signedIn = false
+        signedIn.withLock { $0 = false }
         await viewModel.load()
         #expect(viewModel.allLists.isEmpty)
     }

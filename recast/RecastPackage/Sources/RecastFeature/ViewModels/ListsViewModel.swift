@@ -78,7 +78,7 @@ final class ListsViewModel {
 
             group.addTask {
                 do {
-                    let response: V3ListResponse = try await client.fetch(.accountLists(accountId: accountId, sessionId: sessionId), bypassCache: forceRefresh)
+                    let response: TMDBListResponse = try await client.fetch(.accountLists(accountId: accountId, sessionId: sessionId), bypassCache: forceRefresh)
                     return .custom(await Self.customListContents(response.results, client: client, bypassCache: forceRefresh))
                 } catch {
                     Log.data.error("Custom lists fetch failed: \(error.localizedDescription)")
@@ -140,19 +140,16 @@ final class ListsViewModel {
     }
 
     /// Fetches every list's items concurrently, preserving the account's list order.
-    private nonisolated static func customListContents(_ lists: [V3List], client: any TMDBClient,
+    private nonisolated static func customListContents(_ lists: [TMDBList], client: any TMDBClient,
                                                        bypassCache: Bool) async -> [(list: TMDBList, items: [TMDBListItem])] {
         await withTaskGroup(of: (Int, TMDBList, [TMDBListItem]).self) { group in
-            for (index, v3List) in lists.enumerated() {
+            for (index, list) in lists.enumerated() {
                 group.addTask {
-                    let list = TMDBList(id: v3List.id, name: v3List.name, description: v3List.description ?? "",
-                                        posterPath: v3List.posterPath, backdropPath: nil, itemCount: v3List.itemCount,
-                                        averageRating: nil, runtime: nil, isPublic: true)
                     do {
-                        let detail: V3ListDetail = try await client.fetch(.v3ListDetails(listId: v3List.id), bypassCache: bypassCache)
+                        let detail: V3ListDetail = try await client.fetch(.v3ListDetails(listId: list.id), bypassCache: bypassCache)
                         return (index, list, detail.items)
                     } catch {
-                        Log.data.error("Failed to fetch detail for list \(v3List.name): \(error.localizedDescription)")
+                        Log.data.error("Failed to fetch detail for list \(list.name): \(error.localizedDescription)")
                         return (index, list, [])
                     }
                 }
