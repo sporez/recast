@@ -311,7 +311,7 @@ struct MovieDetailView: View {
 }
 
 // Helper to make URL Identifiable for sheet
-extension URL: Identifiable {
+extension URL: @retroactive Identifiable {
     public var id: String { absoluteString }
 }
 

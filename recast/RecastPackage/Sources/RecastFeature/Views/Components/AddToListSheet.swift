@@ -18,7 +18,7 @@ class AddToListViewModel: ObservableObject {
     }
     
     func load() async {
-        guard let user = AuthManager.shared.currentUser else { return }
+        guard AuthManager.shared.currentUser != nil else { return }
         isLoading = true
         
         // Try to load v3 states if session is available
