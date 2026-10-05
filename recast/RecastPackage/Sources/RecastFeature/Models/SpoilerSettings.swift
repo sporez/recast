@@ -7,12 +7,24 @@ struct SpoilerSettings: Codable, Equatable {
     var hideEpisodeThumbnails: Bool = false
     var hideSummaries: Bool = false
     
+    init() {}
+
+    // Missing keys fall back to defaults so adding a setting never resets the others
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        hideCharacterNames = try c.decodeIfPresent(Bool.self, forKey: .hideCharacterNames) ?? false
+        hideEpisodeCounts = try c.decodeIfPresent(Bool.self, forKey: .hideEpisodeCounts) ?? false
+        hideEpisodeTitles = try c.decodeIfPresent(Bool.self, forKey: .hideEpisodeTitles) ?? false
+        hideEpisodeThumbnails = try c.decodeIfPresent(Bool.self, forKey: .hideEpisodeThumbnails) ?? false
+        hideSummaries = try c.decodeIfPresent(Bool.self, forKey: .hideSummaries) ?? false
+    }
+
     // MARK: - Persistence
     
-    private static let key = "global_spoiler_settings"
+    static let key = "global_spoiler_settings"
     
-    static func load() -> SpoilerSettings {
-        guard let data = UserDefaults.standard.data(forKey: key) else {
+    static func load(from defaults: UserDefaults = .standard) -> SpoilerSettings {
+        guard let data = defaults.data(forKey: key) else {
             return SpoilerSettings()
         }
         
@@ -24,11 +36,10 @@ struct SpoilerSettings: Codable, Equatable {
         }
     }
     
-    func save() {
+    func save(to defaults: UserDefaults = .standard) {
         do {
             let data = try JSONEncoder().encode(self)
-            UserDefaults.standard.set(data, forKey: SpoilerSettings.key)
-            UserDefaults.standard.synchronize() 
+            defaults.set(data, forKey: SpoilerSettings.key)
         } catch {
             print("Failed to encode global spoiler settings: \(error)")
         }

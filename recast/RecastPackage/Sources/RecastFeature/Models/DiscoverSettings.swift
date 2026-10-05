@@ -34,43 +34,32 @@ enum DateRangeType: String, Codable, CaseIterable {
     }
 
     var dateRange: (gte: String, lte: String) {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let today = Date()
-        let calendar = Calendar.current
+        dateRange(relativeTo: Date())
+    }
 
+    /// Number of days covered; negative values look back from today.
+    var dayOffset: Int {
         switch self {
-        case .past7Days:
-            let past = calendar.date(byAdding: .day, value: -7, to: today)!
-            return (formatter.string(from: past), formatter.string(from: today))
-        case .past14Days:
-            let past = calendar.date(byAdding: .day, value: -14, to: today)!
-            return (formatter.string(from: past), formatter.string(from: today))
-        case .past30Days:
-            let past = calendar.date(byAdding: .day, value: -30, to: today)!
-            return (formatter.string(from: past), formatter.string(from: today))
-        case .past60Days:
-            let past = calendar.date(byAdding: .day, value: -60, to: today)!
-            return (formatter.string(from: past), formatter.string(from: today))
-        case .past90Days:
-            let past = calendar.date(byAdding: .day, value: -90, to: today)!
-            return (formatter.string(from: past), formatter.string(from: today))
-        case .next7Days:
-            let future = calendar.date(byAdding: .day, value: 7, to: today)!
-            return (formatter.string(from: today), formatter.string(from: future))
-        case .next14Days:
-            let future = calendar.date(byAdding: .day, value: 14, to: today)!
-            return (formatter.string(from: today), formatter.string(from: future))
-        case .next30Days:
-            let future = calendar.date(byAdding: .day, value: 30, to: today)!
-            return (formatter.string(from: today), formatter.string(from: future))
-        case .next60Days:
-            let future = calendar.date(byAdding: .day, value: 60, to: today)!
-            return (formatter.string(from: today), formatter.string(from: future))
-        case .next90Days:
-            let future = calendar.date(byAdding: .day, value: 90, to: today)!
-            return (formatter.string(from: today), formatter.string(from: future))
+        case .past7Days: return -7
+        case .past14Days: return -14
+        case .past30Days: return -30
+        case .past60Days: return -60
+        case .past90Days: return -90
+        case .next7Days: return 7
+        case .next14Days: return 14
+        case .next30Days: return 30
+        case .next60Days: return 60
+        case .next90Days: return 90
         }
+    }
+
+    func dateRange(relativeTo today: Date, calendar: Calendar = .current) -> (gte: String, lte: String) {
+        let other = calendar.date(byAdding: .day, value: dayOffset, to: today) ?? today
+        let formatter = DateUtils.queryFormatter
+        if dayOffset < 0 {
+            return (formatter.string(from: other), formatter.string(from: today))
+        }
+        return (formatter.string(from: today), formatter.string(from: other))
     }
 
     static var pastOptions: [DateRangeType] {
@@ -288,14 +277,17 @@ struct DiscoverSettings: Codable, Equatable {
     var customListIds: [Int]           // Order of custom lists
     var enabledCustomListIds: Set<Int> // Which custom lists are enabled
 
-    private static let key = "discover_settings_v5"
+    static let key = "discover_settings_v5"
+    static let backupKey = "discover_settings_v5_unreadable_backup"
 
     // Custom decoding to handle missing new properties from older saved data
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        orderedListIds = try container.decode([String].self, forKey: .orderedListIds)
-        enabledListIds = try container.decode(Set<String>.self, forKey: .enabledListIds)
-        dateRangeSettings = try container.decode([String: DateRangeType].self, forKey: .dateRangeSettings)
+        orderedListIds = try container.decodeIfPresent([String].self, forKey: .orderedListIds) ?? []
+        enabledListIds = try container.decodeIfPresent(Set<String>.self, forKey: .enabledListIds) ?? []
+        // Decode raw strings so an unknown or renamed range drops one entry instead of the whole settings
+        let rawRanges = try container.decodeIfPresent([String: String].self, forKey: .dateRangeSettings) ?? [:]
+        dateRangeSettings = rawRanges.compactMapValues(DateRangeType.init(rawValue:))
 
         // Decode new properties with defaults for backwards compatibility
         showMovieDates = try container.decodeIfPresent(Bool.self, forKey: .showMovieDates) ?? true
@@ -472,6 +464,12 @@ struct DiscoverSettings: Codable, Equatable {
             return true
         }
 
+        // Drop standard lists that no longer exist (custom lists are pruned by syncCustomLists)
+        let knownIds = Set(DiscoverListDefinition.allLists.map(\.id))
+        settings.orderedListIds.removeAll { !$0.hasPrefix("custom-") && !knownIds.contains($0) }
+        settings.enabledListIds.formIntersection(knownIds)
+        settings.dateRangeSettings = settings.dateRangeSettings.filter { knownIds.contains($0.key) }
+
         // Add any new lists that don't exist yet
         let existingIds = Set(settings.orderedListIds)
         for listDef in DiscoverListDefinition.allLists {
@@ -488,26 +486,28 @@ struct DiscoverSettings: Codable, Equatable {
         return settings
     }
 
-    static func load() -> DiscoverSettings {
+    static func load(from defaults: UserDefaults = .standard) -> DiscoverSettings {
         // Try loading v5 first
-        if let data = UserDefaults.standard.data(forKey: key) {
+        if let data = defaults.data(forKey: key) {
             do {
                 var settings = try JSONDecoder().decode(DiscoverSettings.self, from: data)
                 settings = migrateAndCleanup(settings)
                 return settings
             } catch {
                 print("Failed to decode discover settings v5: \(error)")
+                // Keep the unreadable data so the next save doesn't destroy it outright
+                defaults.set(data, forKey: backupKey)
             }
         }
 
         // Try to migrate from v4
-        if let v4Data = UserDefaults.standard.data(forKey: "discover_settings_v4") {
+        if let v4Data = defaults.data(forKey: "discover_settings_v4") {
             do {
                 var settings = try JSONDecoder().decode(DiscoverSettings.self, from: v4Data)
                 settings = migrateAndCleanup(settings)
                 // Clear old v4 data and save as v5
-                UserDefaults.standard.removeObject(forKey: "discover_settings_v4")
-                settings.save()
+                defaults.removeObject(forKey: "discover_settings_v4")
+                settings.save(to: defaults)
                 return settings
             } catch {
                 print("Failed to decode discover settings v4: \(error)")
@@ -515,7 +515,7 @@ struct DiscoverSettings: Codable, Equatable {
         }
 
         // Try to migrate from v3
-        if let v3Data = UserDefaults.standard.data(forKey: "discover_settings_v3") {
+        if let v3Data = defaults.data(forKey: "discover_settings_v3") {
             do {
                 let v3 = try JSONDecoder().decode(LegacyV3Settings.self, from: v3Data)
                 // Map old list IDs to new ones
@@ -548,8 +548,8 @@ struct DiscoverSettings: Codable, Equatable {
                 )
                 settings = migrateAndCleanup(settings)
                 // Clear the old v3 data to prevent re-migration
-                UserDefaults.standard.removeObject(forKey: "discover_settings_v3")
-                settings.save()
+                defaults.removeObject(forKey: "discover_settings_v3")
+                settings.save(to: defaults)
                 return settings
             } catch {
                 print("Failed to migrate v3 settings: \(error)")
@@ -559,11 +559,10 @@ struct DiscoverSettings: Codable, Equatable {
         return defaultSettings()
     }
 
-    func save() {
+    func save(to defaults: UserDefaults = .standard) {
         do {
             let data = try JSONEncoder().encode(self)
-            UserDefaults.standard.set(data, forKey: DiscoverSettings.key)
-            UserDefaults.standard.synchronize()
+            defaults.set(data, forKey: DiscoverSettings.key)
             NotificationCenter.default.post(name: .discoverSettingsChanged, object: nil)
         } catch {
             print("Failed to encode discover settings: \(error)")
