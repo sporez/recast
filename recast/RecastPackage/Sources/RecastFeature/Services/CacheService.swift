@@ -32,6 +32,8 @@ struct CacheConfiguration: Codable, Sendable {
 
     func ttl(for endpoint: TMDBEndpoint) -> TimeInterval {
         switch endpoint {
+        case .paged(let base, _):
+            return ttl(for: base)
         case .trendingMovies, .trendingTV:
             return trendingTTL
         case .popularMovies, .popularTV:
@@ -87,6 +89,8 @@ enum CacheScope: String, CaseIterable, Sendable {
 extension TMDBEndpoint {
     var cacheScope: CacheScope {
         switch self {
+        case .paged(let base, _):
+            return base.cacheScope
         case .accountFavoriteMovies, .accountFavoriteTV, .accountWatchlistMovies, .accountWatchlistTV,
              .accountLists, .v4AccountLists, .v4ListDetails, .v3ListDetails, .v4Favorites, .v4Watchlist,
              .v3AddToList, .markFavorite, .addToWatchlist, .rateMovie, .rateTV,

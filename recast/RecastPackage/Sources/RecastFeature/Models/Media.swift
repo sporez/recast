@@ -1,6 +1,6 @@
 import Foundation
 
-enum MediaType: String, Codable {
+enum MediaType: String, Codable, Sendable {
     case movie
     case tv
     case person

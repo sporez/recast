@@ -1,6 +1,6 @@
 import Foundation
 
-enum TMDBEndpoint: Hashable {
+enum TMDBEndpoint: Hashable, Sendable {
     case trendingMovies
     case trendingTV
     case popularMovies
@@ -58,9 +58,12 @@ enum TMDBEndpoint: Hashable {
     case v4CreateList
     case v4DeleteList(listId: Int)
     case configuration
+    /// Any endpoint at a specific results page; build with `endpoint.page(_:)`
+    indirect case paged(TMDBEndpoint, page: Int)
 
     var path: String {
         switch self {
+        case .paged(let base, _): return base.path
         case .trendingMovies: return "/trending/movie/day"
         case .trendingTV: return "/trending/tv/day"
         case .popularMovies: return "/movie/popular"
@@ -123,6 +126,8 @@ enum TMDBEndpoint: Hashable {
 
     var queryItems: [URLQueryItem] {
         switch self {
+        case .paged(let base, let page):
+            return base.queryItems.filter { $0.name != "page" } + [URLQueryItem(name: "page", value: "\(page)")]
         case .search(let query):
             return [URLQueryItem(name: "query", value: query)]
         case .discoverMovies(let releaseDateGte, let releaseDateLte, let sortBy, let voteCountGte, let popularityGte):
@@ -249,17 +254,17 @@ actor TMDBService {
         return result
     }
 
-    func post<T: Codable, U: Encodable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
+    func post<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
         let data = try await perform(endpoint, method: "POST", body: try JSONEncoder().encode(body))
         return try decode(data, for: endpoint)
     }
 
-    func delete<T: Codable, U: Encodable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
+    func delete<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
         let data = try await perform(endpoint, method: "DELETE", body: try JSONEncoder().encode(body))
         return try decode(data, for: endpoint)
     }
 
-    func delete<T: Codable>(endpoint: TMDBEndpoint) async throws -> T {
+    func delete<T: Codable & Sendable>(endpoint: TMDBEndpoint) async throws -> T {
         let data = try await perform(endpoint, method: "DELETE")
         return try decode(data, for: endpoint)
     }
@@ -469,7 +474,7 @@ public struct AccountStates: Codable, Sendable {
     }
 }
 
-public struct RatingRequestBody: Codable {
+public struct RatingRequestBody: Codable, Sendable {
     public let value: Double
     
     public init(value: Double) {
@@ -488,7 +493,7 @@ public struct StatusResponse: Codable, Sendable {
 }
 
 // v3 POST Requests
-public struct V3ListItemRequest: Codable {
+public struct V3ListItemRequest: Codable, Sendable {
     public let mediaId: Int
     
     enum CodingKeys: String, CodingKey {
@@ -500,7 +505,7 @@ public struct V3ListItemRequest: Codable {
     }
 }
 
-public struct FavoriteRequest: Codable {
+public struct FavoriteRequest: Codable, Sendable {
     public let mediaType: String
     public let mediaId: Int
     public let favorite: Bool
@@ -512,7 +517,7 @@ public struct FavoriteRequest: Codable {
     }
 }
 
-public struct WatchlistRequest: Codable {
+public struct WatchlistRequest: Codable, Sendable {
     public let mediaType: String
     public let mediaId: Int
     public let watchlist: Bool
@@ -525,7 +530,7 @@ public struct WatchlistRequest: Codable {
 }
 
 // v4 POST Requests
-public struct V4UpdateItemsRequest: Codable {
+public struct V4UpdateItemsRequest: Codable, Sendable {
     public let items: [V4ListItemRequest]
     
     public init(items: [V4ListItemRequest]) {
@@ -533,7 +538,7 @@ public struct V4UpdateItemsRequest: Codable {
     }
 }
 
-public struct V4ListItemRequest: Codable {
+public struct V4ListItemRequest: Codable, Sendable {
     public let mediaType: String
     public let mediaId: Int
 
@@ -562,7 +567,7 @@ public struct ListItemStatusResponse: Codable, Sendable {
     }
 }
 
-public struct CreateListRequest: Codable {
+public struct CreateListRequest: Codable, Sendable {
     public let name: String
     public let description: String
     public let iso639_1: String

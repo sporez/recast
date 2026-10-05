@@ -2,8 +2,7 @@ import SwiftUI
 
 struct TVDetailView: View {
     let id: Int
-    @StateObject private var viewModel: TVDetailViewModel
-    @ObservedObject private var authManager = AuthManager.shared
+    @State private var viewModel: TVDetailViewModel
     @State private var safariURL: URL?
     @State private var spoilerSettings = SpoilerSettings()
     @State private var showSpoilerSettings = false
@@ -13,7 +12,7 @@ struct TVDetailView: View {
     
     init(id: Int) {
         self.id = id
-        _viewModel = StateObject(wrappedValue: TVDetailViewModel(id: id))
+        _viewModel = State(initialValue: TVDetailViewModel(id: id))
     }
     
     var body: some View {
@@ -31,9 +30,9 @@ struct TVDetailView: View {
                     )
                     
                     InlineRatingView(
-                        rating: viewModel.userRating,
-                        onRate: { val in Task { await viewModel.rate(value: val) } },
-                        onDelete: { Task { await viewModel.deleteRating() } },
+                        rating: viewModel.account.userRating,
+                        onRate: { val in Task { await viewModel.account.rate(value: val) } },
+                        onDelete: { Task { await viewModel.account.deleteRating() } },
                         onLoginRequired: { showLoginSheet = true }
                     )
                     .padding(.horizontal)
@@ -172,10 +171,10 @@ struct TVDetailView: View {
                 } else if viewModel.isLoading {
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: 300)
-                } else if let error = viewModel.error {
-                    Text(error)
-                        .foregroundStyle(.red)
-                        .padding()
+                } else if let error = viewModel.loadError {
+                    DetailLoadErrorView(message: error) {
+                        Task { await viewModel.load() }
+                    }
                 }
             }
             .padding(.bottom, 40)
@@ -184,47 +183,8 @@ struct TVDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 8) {
-                    if authManager.isAuthenticated {
-                        Menu {
-                            Section {
-                                Button {
-                                    Task { await viewModel.toggleFavorite() }
-                                } label: {
-                                    Label(viewModel.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: viewModel.isFavorite ? "heart.fill" : "heart")
-                                }
-
-                                Button {
-                                    Task { await viewModel.toggleWatchlist() }
-                                } label: {
-                                    Label(viewModel.isWatchlist ? "Remove from Watch Later" : "Add to Watch Later", systemImage: viewModel.isWatchlist ? "bookmark.fill" : "bookmark")
-                                }
-                            }
-
-                            if !viewModel.customLists.isEmpty {
-                                Section("Custom Lists") {
-                                    ForEach(viewModel.customLists) { list in
-                                        Button {
-                                            Task { await viewModel.toggleListMembership(list) }
-                                        } label: {
-                                            Label(
-                                                viewModel.isInList(list.id) ? "Remove from \(list.name)" : "Add to \(list.name)",
-                                                systemImage: viewModel.isInList(list.id) ? "checkmark.circle.fill" : "plus.circle"
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        } label: {
-                            Image(systemName: viewModel.isInAnyList ? "checkmark.circle.fill" : "plus.circle")
-                                .foregroundStyle(.white)
-                        }
-                    } else {
-                        Button {
-                            showLoginSheet = true
-                        } label: {
-                            Image(systemName: "plus.circle")
-                                .foregroundStyle(.white)
-                        }
+                    MediaListMenu(account: viewModel.account) {
+                        showLoginSheet = true
                     }
 
                     Menu {
@@ -296,24 +256,6 @@ struct TVDetailView: View {
         .onChange(of: spoilerSettings) { _, newValue in
             newValue.save()
         }
-        .overlay(alignment: .top) {
-            if let msg = viewModel.successMessage {
-                Text(msg)
-                    .font(.subheadline.bold())
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Capsule())
-                    .padding(.top, 100)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .onAppear {
-                        Task {
-                            try? await Task.sleep(nanoseconds: 2_000_000_000)
-                            viewModel.successMessage = nil
-                        }
-                    }
-            }
-        }
-        .animation(.spring(), value: viewModel.successMessage)
+        .accountToasts(viewModel.account)
     }
 }

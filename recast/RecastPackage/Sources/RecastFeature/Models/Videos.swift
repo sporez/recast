@@ -57,3 +57,28 @@ struct Video: Codable, Identifiable, Sendable {
         self.publishedAt = publishedAt
     }
 }
+
+extension Video {
+    /// YouTube videos ordered for display: trailers, then teasers, official first,
+    /// newest first within each group.
+    static func sortedForDisplay(_ videos: [Video]) -> [Video] {
+        func score(_ video: Video) -> Int {
+            var score = 0
+            if video.type == "Trailer" { score += 10 }
+            if video.type == "Teaser" { score += 5 }
+            if video.official { score += 2 }
+            return score
+        }
+
+        return videos
+            .filter { $0.site == "YouTube" }
+            .sorted { v1, v2 in
+                let s1 = score(v1), s2 = score(v2)
+                if s1 != s2 { return s1 > s2 }
+                if let d1 = v1.publishedAt, let d2 = v2.publishedAt {
+                    return d1 > d2
+                }
+                return v1.name < v2.name
+            }
+    }
+}
