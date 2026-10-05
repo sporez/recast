@@ -9,6 +9,7 @@ struct VideoGalleryView: View {
             Text("Videos")
                 .font(.headline)
                 .padding(.horizontal)
+                .accessibilityAddTraits(.isHeader)
             
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 16) {
@@ -42,15 +43,18 @@ struct VideoGalleryView: View {
                                         .fontWeight(.medium)
                                         .lineLimit(2)
                                         .multilineTextAlignment(.leading)
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(.primary)
                                     
                                     Text(video.type)
                                         .font(.caption2)
-                                        .foregroundStyle(.white.opacity(0.7))
+                                        .foregroundStyle(.secondary)
                                 }
                                 .frame(width: 200, alignment: .leading)
                             }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(video.name), \(video.type)")
+                        .accessibilityHint("Plays on YouTube")
                     }
                 }
                 .padding(.horizontal)

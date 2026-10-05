@@ -7,17 +7,17 @@ public struct ContentView: View {
         TabView {
             DiscoverView()
                 .tabItem {
-                    Image(systemName: "film")
+                    Label("Discover", systemImage: "film")
                 }
             
             SearchView()
                 .tabItem {
-                    Image(systemName: "magnifyingglass")
+                    Label("Search", systemImage: "magnifyingglass")
                 }
             
             ListsView()
                 .tabItem {
-                    Image(systemName: "square.stack.3d.down.right")
+                    Label("Lists", systemImage: "square.stack.3d.down.right")
                 }
         }
         .task {

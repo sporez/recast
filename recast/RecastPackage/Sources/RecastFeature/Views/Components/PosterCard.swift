@@ -15,6 +15,10 @@ struct PosterCard: View {
 
     @State private var showAddToList = false
     @State private var showLoginSheet = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .caption2) private var badgeFontSize: CGFloat = 8
+    @ScaledMetric(relativeTo: .footnote) private var textAreaHeight: CGFloat = 60
+    @ScaledMetric(relativeTo: .footnote) private var compactTextAreaHeight: CGFloat = 50
 
     init(title: String, subtitle: String? = nil, posterPath: String?, voteAverage: Double, releaseDate: String? = nil, type: MediaType, id: Int, fixedWidth: CGFloat? = nil, showRating: Bool = true, showMediaType: Bool = false, isCompact: Bool = false) {
         self.title = title
@@ -54,7 +58,11 @@ struct PosterCard: View {
                 
                 // Title & Rating
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .top, spacing: 4) {
+                    // At accessibility text sizes the badge moves below the title so the title stays readable
+                    let titleLayout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
+                    titleLayout {
                         Text(title)
                             .font(.footnote.weight(.medium))
                             .lineLimit(subtitle != nil || showRating ? 2 : 3)
@@ -62,9 +70,13 @@ struct PosterCard: View {
                             .foregroundStyle(.primary)
                         
                         if showMediaType {
-                            Spacer(minLength: 0)
+                            if !dynamicTypeSize.isAccessibilitySize {
+                                Spacer(minLength: 0)
+                            }
                             Text(type == .movie ? "MOVIE" : "TV")
-                                .font(.system(size: 7, weight: .bold))
+                                .font(.system(size: badgeFontSize, weight: .bold))
+                                .lineLimit(1)
+                                .fixedSize()
                                 .padding(.horizontal, 4)
                                 .padding(.vertical, 2)
                                 .background(Color.secondary.opacity(0.2))
@@ -83,7 +95,8 @@ struct PosterCard: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
-                    if showRating {
+                    // Unrated titles have a 0 average; showing "0.0" reads as a terrible score
+                    if showRating && voteAverage > 0 {
                         HStack(spacing: 4) {
                             Image(systemName: "star.fill")
                                 .font(.caption2)
@@ -94,9 +107,12 @@ struct PosterCard: View {
                         }
                     }
                 }
-                .frame(height: isCompact ? 50 : 60, alignment: .top) // Fixed height for text area
+                // Minimum keeps grid rows aligned; grows with larger text sizes
+                .frame(minHeight: isCompact ? compactTextAreaHeight : textAreaHeight, alignment: .top)
             }
             .frame(width: fixedWidth)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityDescription)
         }
         .buttonStyle(PlainButtonStyle())
         .contextMenu {
@@ -120,6 +136,19 @@ struct PosterCard: View {
         .sheet(isPresented: $showLoginSheet) {
             AccountView()
         }
+    }
+}
+
+extension PosterCard {
+    var accessibilityDescription: String {
+        var parts = [title, type == .tv ? "TV show" : "Movie"]
+        if let subtitle {
+            parts.append(subtitle)
+        }
+        if showRating && voteAverage > 0 {
+            parts.append("rated \(String(format: "%.1f", voteAverage)) out of 10")
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

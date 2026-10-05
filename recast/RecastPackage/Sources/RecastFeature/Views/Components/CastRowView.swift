@@ -9,6 +9,7 @@ struct CastRowView: View {
             Text("Cast")
                 .font(.headline)
                 .padding(.horizontal)
+                .accessibilityAddTraits(.isHeader)
             
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 16) {
@@ -60,6 +61,8 @@ struct CastRowView: View {
                                 }
                             }
                             .frame(width: 90)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(accessibilityLabel(for: member))
                         }
                         .buttonStyle(PlainButtonStyle())
                     }
@@ -67,5 +70,17 @@ struct CastRowView: View {
                 .padding(.horizontal)
             }
         }
+    }
+
+    /// Leaves out details hidden by spoiler settings so VoiceOver doesn't read them either
+    private func accessibilityLabel(for member: CastMember) -> String {
+        var parts = [member.name]
+        if !settings.hideCharacterNames, !member.displayRole.isEmpty {
+            parts.append("as \(member.displayRole)")
+        }
+        if member.episodeCount > 0, !settings.hideEpisodeCounts {
+            parts.append("\(member.episodeCount) episodes")
+        }
+        return parts.joined(separator: ", ")
     }
 }

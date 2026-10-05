@@ -13,7 +13,10 @@ struct SectionHeader: View {
             Image(systemName: "chevron.right")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
         .padding(.horizontal)
         .padding(.top, isCompact ? 4 : 8)
     }

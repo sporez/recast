@@ -57,10 +57,12 @@ struct DetailHeaderView: View {
                     .frame(width: 100, height: 150)
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .shadow(radius: 10)
+                    .accessibilityHidden(true)
                     
                     VStack(alignment: .leading, spacing: 8) {
                         Text(title)
                             .font(.title2.weight(.bold))
+                            .accessibilityAddTraits(.isHeader)
                             .lineLimit(4)
                             .minimumScaleFactor(0.65)
                             .multilineTextAlignment(.leading)
@@ -116,6 +118,9 @@ struct CircularRatingView: View {
             Text(String(format: "%.0f%%", rating * 10))
                 .font(.caption2.weight(.bold))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("TMDB user score")
+        .accessibilityValue("\(Int((rating * 10).rounded())) percent")
     }
     
     var color: Color {

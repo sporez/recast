@@ -96,6 +96,7 @@ struct ProviderSection: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(title)
                     .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 60, maximum: 70), spacing: 16, alignment: .top)], spacing: 24) {
                     ForEach(providers) { provider in
@@ -117,6 +118,8 @@ struct ProviderSection: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(width: 60, alignment: .top)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(provider.providerName)
                     }
                 }
             }

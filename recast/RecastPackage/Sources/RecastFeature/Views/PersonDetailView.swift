@@ -128,6 +128,9 @@ struct PersonDetailView: View {
                                                 }
                                                 .frame(width: 100, alignment: .leading)
                                             }
+                                            .accessibilityElement(children: .ignore)
+                                            .accessibilityLabel([credit.titleOrName, credit.character.flatMap { $0.isEmpty ? nil : "as \($0)" }]
+                                                .compactMap { $0 }.joined(separator: ", "))
                                         }
                                         .buttonStyle(.plain)
                                     }

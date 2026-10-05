@@ -55,6 +55,7 @@ struct MovieDetailView: View {
                                 .foregroundStyle(.secondary)
                                 .lineSpacing(4)
                                 .redacted(reason: spoilerSettings.hideSummaries ? .placeholder : [])
+                                .accessibilityLabel(spoilerSettings.hideSummaries ? "Overview hidden to avoid spoilers" : movie.overview)
                         }
                         
                         // Trailers
@@ -206,6 +207,7 @@ struct MovieDetailView: View {
                         Image(systemName: "ellipsis.circle")
                             .foregroundStyle(.white)
                     }
+                    .accessibilityLabel("More")
                 }
             }
         }

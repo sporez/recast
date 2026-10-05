@@ -77,17 +77,21 @@ struct BackdropCard: View {
                         .lineLimit(1)
                     
                     HStack(spacing: 8) {
-                        Label {
-                            Text(String(format: "%.1f", voteAverage))
-                                .font(.caption.weight(.medium))
-                        } icon: {
-                            Image(systemName: "star.fill")
-                                .font(.caption2)
-                                .foregroundStyle(.yellow)
+                        if voteAverage > 0 {
+                            Label {
+                                Text(String(format: "%.1f", voteAverage))
+                                    .font(.caption.weight(.medium))
+                            } icon: {
+                                Image(systemName: "star.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.yellow)
+                            }
                         }
                         
                         if let year = DateUtils.formatYear(releaseDate) {
-                            Text("•")
+                            if voteAverage > 0 {
+                                Text("•")
+                            }
                             Text(year)
                                 .font(.caption)
                         }
@@ -103,8 +107,23 @@ struct BackdropCard: View {
                     .stroke(.white.opacity(0.1), lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.2), radius: 5, x: 0, y: 2)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityDescription)
         }
         .buttonStyle(.plain)
+    }
+}
+
+extension BackdropCard {
+    var accessibilityDescription: String {
+        var parts = [title, type == .tv ? "TV show" : "Movie"]
+        if let year = DateUtils.formatYear(releaseDate) {
+            parts.append(year)
+        }
+        if voteAverage > 0 {
+            parts.append("rated \(String(format: "%.1f", voteAverage)) out of 10")
+        }
+        return parts.joined(separator: ", ")
     }
 }
 

@@ -86,6 +86,7 @@ struct DiscoverView: View {
                                 .foregroundStyle(.primary)
                         }
                     }
+                    .accessibilityLabel(authManager.isAuthenticated ? "Account" : "Sign In")
                 }
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -94,6 +95,7 @@ struct DiscoverView: View {
                         Image(systemName: "gearshape")
                             .foregroundStyle(.primary)
                     }
+                    .accessibilityLabel("Settings")
                 }
             }
             .navigationDestination(for: MediaDestination.self) { destination in

@@ -149,5 +149,21 @@ struct EpisodeRowView: View {
             }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityDescription)
+    }
+
+    private var accessibilityDescription: String {
+        var parts = [settings.hideEpisodeTitles ? "Episode \(episode.episodeNumber)" : "Episode \(episode.episodeNumber), \(episode.name)"]
+        if let airDate = episode.airDate {
+            parts.append(DateUtils.formatDate(airDate))
+        }
+        if let runtime = episode.runtime {
+            parts.append("\(runtime) minutes")
+        }
+        if !episode.overview.isEmpty {
+            parts.append(settings.hideSummaries ? "Summary hidden" : episode.overview)
+        }
+        return parts.joined(separator: ", ")
     }
 }

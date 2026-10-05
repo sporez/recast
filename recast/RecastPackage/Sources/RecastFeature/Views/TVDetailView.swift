@@ -53,6 +53,7 @@ struct TVDetailView: View {
                                 .foregroundStyle(.secondary)
                                 .lineSpacing(4)
                                 .redacted(reason: spoilerSettings.hideSummaries ? .placeholder : [])
+                                .accessibilityLabel(spoilerSettings.hideSummaries ? "Overview hidden to avoid spoilers" : show.overview)
                         }
                         
                         if let trailer = viewModel.bestTrailer, let url = trailer.youtubeURL {
@@ -146,6 +147,8 @@ struct TVDetailView: View {
                                                         .foregroundStyle(.secondary)
                                                 }
                                                 .frame(width: 100)
+                                                .accessibilityElement(children: .ignore)
+                                                .accessibilityLabel("\(season.name), \(season.episodeCount ?? 0) episodes")
                                             }
                                             .buttonStyle(.plain)
                                         }
@@ -231,6 +234,7 @@ struct TVDetailView: View {
                         Image(systemName: "ellipsis.circle")
                             .foregroundStyle(.white)
                     }
+                    .accessibilityLabel("More")
                 }
             }
         }
