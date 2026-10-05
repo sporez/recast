@@ -71,13 +71,13 @@ final class DiscoverViewModel {
     }
 
     @ObservationIgnored private let client: any TMDBClient
-    @ObservationIgnored private let loadSettings: () -> DiscoverSettings
+    @ObservationIgnored private let loadSettings: @MainActor () -> DiscoverSettings
     @ObservationIgnored private let sessionProvider: @MainActor () -> AccountSession?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var settingsReloadTask: Task<Void, Never>?
 
     init(client: any TMDBClient = TMDBService.shared,
-         loadSettings: @escaping () -> DiscoverSettings = { DiscoverSettings.load() },
+         loadSettings: @escaping @MainActor () -> DiscoverSettings = { SettingsStore.shared.discover },
          sessionProvider: @escaping @MainActor () -> AccountSession? = { AccountSession.current }) {
         self.client = client
         self.loadSettings = loadSettings
@@ -98,7 +98,7 @@ final class DiscoverViewModel {
         }
     }
 
-    /// Settings save on every toggle; coalesce bursts into a single reload.
+    /// Settings change on every toggle; coalesce bursts into a single reload.
     func settingsDidChange() {
         settingsReloadTask?.cancel()
         settingsReloadTask = Task {

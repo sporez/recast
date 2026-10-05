@@ -131,9 +131,6 @@ struct SpoilerSettingsView: View {
             }
             .navigationTitle("Spoiler Settings")
             .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: settings) { _, newValue in
-                newValue.save()
-            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {

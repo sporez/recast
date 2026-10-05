@@ -1,5 +1,6 @@
 import Foundation
 import AuthenticationServices
+import Observation
 import SwiftUI
 
 // MARK: - Auth Models
@@ -31,21 +32,22 @@ public struct TMDBUser: Codable, Identifiable {
 // MARK: - Auth Manager
 
 @MainActor
-public class AuthManager: NSObject, ObservableObject {
+@Observable
+public final class AuthManager: NSObject {
     public static let shared = AuthManager()
     
-    @Published public var isAuthenticated: Bool = false
-    @Published public var currentUser: TMDBUser?
-    @Published public var errorMessage: String?
-    @Published public var hasV4WriteAccess: Bool = false
+    public var isAuthenticated: Bool = false
+    public var currentUser: TMDBUser?
+    public var errorMessage: String?
+    public var hasV4WriteAccess: Bool = false
 
-    private let keychain = KeychainHelper()
-    private let sessionKey = "tmdb_session_id"
-    private let v4AccessTokenKey = "tmdb_v4_access_token"
-    private let v4AccountIdKey = "tmdb_v4_account_id"
-    private let redirectScheme = "recast"
+    @ObservationIgnored private let keychain = KeychainHelper()
+    @ObservationIgnored private let sessionKey = "tmdb_session_id"
+    @ObservationIgnored private let v4AccessTokenKey = "tmdb_v4_access_token"
+    @ObservationIgnored private let v4AccountIdKey = "tmdb_v4_account_id"
+    @ObservationIgnored private let redirectScheme = "recast"
     /// Retained while the web sign-in sheet is on screen
-    private var webAuthSession: ASWebAuthenticationSession?
+    @ObservationIgnored private var webAuthSession: ASWebAuthenticationSession?
 
     /// Returns the authorized v4 access token (with write permissions) if available
     public var authorizedV4AccessToken: String? {

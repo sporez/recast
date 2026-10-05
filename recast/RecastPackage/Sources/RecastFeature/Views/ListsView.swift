@@ -9,7 +9,7 @@ enum ListsNavigationDestination: Hashable {
 
 struct ListsView: View {
     @State private var viewModel = ListsViewModel()
-    @ObservedObject private var authManager = AuthManager.shared
+    private var authManager = AuthManager.shared
     @AppStorage("isCompactMode") private var isCompactMode = false
 
     var body: some View {

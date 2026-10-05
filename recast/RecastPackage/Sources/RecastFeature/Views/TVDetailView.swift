@@ -4,7 +4,7 @@ struct TVDetailView: View {
     let id: Int
     @State private var viewModel: TVDetailViewModel
     @State private var safariURL: URL?
-    @State private var spoilerSettings = SpoilerSettings()
+    @Bindable private var settings = SettingsStore.shared
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
     @State private var showRatingSheet = false
@@ -52,8 +52,8 @@ struct TVDetailView: View {
                                 .font(.body)
                                 .foregroundStyle(.secondary)
                                 .lineSpacing(4)
-                                .redacted(reason: spoilerSettings.hideSummaries ? .placeholder : [])
-                                .accessibilityLabel(spoilerSettings.hideSummaries ? "Overview hidden to avoid spoilers" : show.overview)
+                                .redacted(reason: settings.spoilers.hideSummaries ? .placeholder : [])
+                                .accessibilityLabel(settings.spoilers.hideSummaries ? "Overview hidden to avoid spoilers" : show.overview)
                         }
                         
                         if let trailer = viewModel.bestTrailer, let url = trailer.youtubeURL {
@@ -128,7 +128,7 @@ struct TVDetailView: View {
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     LazyHStack(spacing: 16) {
                                         ForEach(seasons) { season in
-                                            NavigationLink(destination: SeasonDetailView(seriesId: show.id, seasonNumber: season.seasonNumber, seriesTitle: show.name, spoilerSettings: spoilerSettings)) {
+                                            NavigationLink(destination: SeasonDetailView(seriesId: show.id, seasonNumber: season.seasonNumber, seriesTitle: show.name)) {
                                                 VStack {
                                                     CachedAsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { image in
                                                         image.resizable().aspectRatio(contentMode: .fill)
@@ -159,7 +159,7 @@ struct TVDetailView: View {
                         }
                         
                         if !viewModel.cast.isEmpty {
-                            CastRowView(cast: viewModel.cast, settings: spoilerSettings)
+                            CastRowView(cast: viewModel.cast, settings: settings.spoilers)
                                 .padding(.horizontal, -16)
                         }
                         
@@ -243,7 +243,7 @@ struct TVDetailView: View {
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $showSpoilerSettings) {
-            SpoilerSettingsView(title: viewModel.show?.name ?? "TV Show", settings: $spoilerSettings)
+            SpoilerSettingsView(title: viewModel.show?.name ?? "TV Show", settings: $settings.spoilers)
         }
         .sheet(isPresented: $showWatchProviders) {
             WatchProvidersView(id: id, type: .tv, title: viewModel.show?.name ?? "", posterPath: viewModel.show?.posterPath)
@@ -252,11 +252,7 @@ struct TVDetailView: View {
             AccountView()
         }
         .task {
-            spoilerSettings = SpoilerSettings.load()
             await viewModel.load()
-        }
-        .onChange(of: spoilerSettings) { _, newValue in
-            newValue.save()
         }
         .accountToasts(viewModel.account)
     }

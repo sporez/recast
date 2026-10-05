@@ -4,7 +4,7 @@ struct MovieDetailView: View {
     let id: Int
     @State private var viewModel: MovieDetailViewModel
     @State private var safariURL: URL?
-    @State private var spoilerSettings = SpoilerSettings()
+    @Bindable private var settings = SettingsStore.shared
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
     @State private var showRatingSheet = false
@@ -54,8 +54,8 @@ struct MovieDetailView: View {
                                 .font(.body)
                                 .foregroundStyle(.secondary)
                                 .lineSpacing(4)
-                                .redacted(reason: spoilerSettings.hideSummaries ? .placeholder : [])
-                                .accessibilityLabel(spoilerSettings.hideSummaries ? "Overview hidden to avoid spoilers" : movie.overview)
+                                .redacted(reason: settings.spoilers.hideSummaries ? .placeholder : [])
+                                .accessibilityLabel(settings.spoilers.hideSummaries ? "Overview hidden to avoid spoilers" : movie.overview)
                         }
                         
                         // Trailers
@@ -131,7 +131,7 @@ struct MovieDetailView: View {
                         
                         // Cast
                         if !viewModel.cast.isEmpty {
-                            CastRowView(cast: viewModel.cast, settings: spoilerSettings)
+                            CastRowView(cast: viewModel.cast, settings: settings.spoilers)
                                 .padding(.horizontal, -16) // Negate parent padding for scroll
                         }
                         
@@ -216,7 +216,7 @@ struct MovieDetailView: View {
                 .ignoresSafeArea()
         }
         .sheet(isPresented: $showSpoilerSettings) {
-            SpoilerSettingsView(title: viewModel.movie?.title ?? "Movie", settings: $spoilerSettings)
+            SpoilerSettingsView(title: viewModel.movie?.title ?? "Movie", settings: $settings.spoilers)
         }
         .sheet(isPresented: $showWatchProviders) {
             WatchProvidersView(id: id, type: .movie, title: viewModel.movie?.title ?? "", posterPath: viewModel.movie?.posterPath)
@@ -230,11 +230,7 @@ struct MovieDetailView: View {
             AccountView()
         }
         .task {
-            spoilerSettings = SpoilerSettings.load()
             await viewModel.load()
-        }
-        .onChange(of: spoilerSettings) { _, newValue in
-            newValue.save()
         }
         .accountToasts(viewModel.account)
     }

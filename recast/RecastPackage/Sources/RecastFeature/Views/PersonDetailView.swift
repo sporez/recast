@@ -3,7 +3,6 @@ import SwiftUI
 struct PersonDetailView: View {
     let id: Int
     @State private var viewModel: PersonDetailViewModel
-    @State private var spoilerSettings = SpoilerSettings()
     
     init(id: Int) {
         self.id = id

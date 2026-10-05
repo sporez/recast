@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AccountView: View {
-    @StateObject private var authManager = AuthManager.shared
+    private var authManager = AuthManager.shared
     @State private var customLists: [TMDBList] = []
     @State private var isLoadingLists = false
     @State private var showCreateListSheet = false
@@ -318,7 +318,7 @@ enum AccountListType {
 struct AccountListsView: View {
     let listType: AccountListType
     @State private var selectedMediaType: MediaType = .movie
-    @StateObject private var authManager = AuthManager.shared
+    private var authManager = AuthManager.shared
 
     var body: some View {
         VStack {

@@ -2,11 +2,11 @@ import SwiftUI
 
 struct SettingsView: View {
     @AppStorage("isCompactMode") private var isCompactMode = false
-    @State private var discoverSettings: DiscoverSettings = DiscoverSettings.load()
+    private var store = SettingsStore.shared
     @State private var customLists: [TMDBList] = []
     @State private var isLoadingCustomLists = false
     @State private var customListsError: String?
-    @StateObject private var authManager = AuthManager.shared
+    private var authManager = AuthManager.shared
     @Environment(\.dismiss) var dismiss
     @State private var showAdvancedSettings = false
     @State private var cacheConfig = CacheConfiguration.load()
@@ -26,20 +26,20 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Show Dates on Movies", isOn: Binding(
-                        get: { discoverSettings.showMovieDates },
-                        set: { discoverSettings.showMovieDates = $0; discoverSettings.save() }
+                        get: { store.discover.showMovieDates },
+                        set: { store.discover.showMovieDates = $0 }
                     ))
                     Toggle("Show Dates on TV Shows", isOn: Binding(
-                        get: { discoverSettings.showTVDates },
-                        set: { discoverSettings.showTVDates = $0; discoverSettings.save() }
+                        get: { store.discover.showTVDates },
+                        set: { store.discover.showTVDates = $0 }
                     ))
                     Toggle("Show Ratings on Movies", isOn: Binding(
-                        get: { discoverSettings.showMovieRatings },
-                        set: { discoverSettings.showMovieRatings = $0; discoverSettings.save() }
+                        get: { store.discover.showMovieRatings },
+                        set: { store.discover.showMovieRatings = $0 }
                     ))
                     Toggle("Show Ratings on TV Shows", isOn: Binding(
-                        get: { discoverSettings.showTVRatings },
-                        set: { discoverSettings.showTVRatings = $0; discoverSettings.save() }
+                        get: { store.discover.showTVRatings },
+                        set: { store.discover.showTVRatings = $0 }
                     ))
                 } header: {
                     Text("Display Options")
@@ -50,14 +50,14 @@ struct SettingsView: View {
                         HStack {
                             Text("Upcoming Popularity Threshold")
                             Spacer()
-                            Text("\(Int(discoverSettings.upcomingPopularityThreshold))")
+                            Text("\(Int(store.discover.upcomingPopularityThreshold))")
                                 .foregroundStyle(.secondary)
                         }
                         
                         Slider(
                             value: Binding(
-                                get: { discoverSettings.upcomingPopularityThreshold },
-                                set: { discoverSettings.upcomingPopularityThreshold = $0; discoverSettings.save() }
+                                get: { store.discover.upcomingPopularityThreshold },
+                                set: { store.discover.upcomingPopularityThreshold = $0 }
                             ),
                             in: 0...100,
                             step: 1
@@ -201,7 +201,7 @@ struct SettingsView: View {
                                         }
                                     }
 
-                                    ForEach(discoverSettings.allItemsOrdered(customLists: customLists)) { item in
+                                    ForEach(store.discover.allItemsOrdered(customLists: customLists)) { item in
 
                                         switch item {
 
@@ -211,23 +211,21 @@ struct SettingsView: View {
 
                                                 list: def,
 
-                                                isEnabled: discoverSettings.isEnabled(def.id),
+                                                isEnabled: store.discover.isEnabled(def.id),
 
-                                                dateRange: discoverSettings.dateRange(for: def.id),
+                                                dateRange: store.discover.dateRange(for: def.id),
 
                                                 onToggle: {
 
-                                                    discoverSettings.toggle(def.id)
+                                                    store.discover.toggle(def.id)
 
-                                                    discoverSettings.save()
 
                                                 },
 
                                                 onDateRangeChange: { newRange in
 
-                                                    discoverSettings.setDateRange(newRange, for: def.id)
+                                                    store.discover.setDateRange(newRange, for: def.id)
 
-                                                    discoverSettings.save()
 
                                                 }
 
@@ -239,13 +237,12 @@ struct SettingsView: View {
 
                                                 list: list,
 
-                                                isEnabled: discoverSettings.isCustomListEnabled(list.id),
+                                                isEnabled: store.discover.isCustomListEnabled(list.id),
 
                                                 onToggle: {
 
-                                                    discoverSettings.toggleCustomList(list.id)
+                                                    store.discover.toggleCustomList(list.id)
 
-                                                    discoverSettings.save()
 
                                                 }
 
@@ -256,8 +253,7 @@ struct SettingsView: View {
                                     }
 
                                     .onMove { from, to in
-                                        discoverSettings.move(fromOffsets: from, toOffset: to)
-                                        discoverSettings.save()
+                                        store.discover.move(fromOffsets: from, toOffset: to)
                                         reorderTrigger += 1
                                     }
                                     .sensoryFeedback(.impact(weight: .medium), trigger: reorderTrigger)
@@ -311,11 +307,10 @@ struct SettingsView: View {
             let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
 
             // Sync with settings (handles deleted lists, adds new ones)
-            discoverSettings.syncCustomLists(with: response.results)
-            discoverSettings.save()
+            store.discover.syncCustomLists(with: response.results)
 
             // Order lists according to settings
-            let orderedIds = discoverSettings.customListIds
+            let orderedIds = store.discover.customListIds
             customLists = orderedIds.compactMap { id in
                 response.results.first { $0.id == id }
             }

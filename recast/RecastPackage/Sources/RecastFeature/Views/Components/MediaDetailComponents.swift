@@ -4,7 +4,7 @@ import SwiftUI
 struct MediaListMenu: View {
     let account: MediaAccountModel
     let onLoginRequired: () -> Void
-    @ObservedObject private var authManager = AuthManager.shared
+    private var authManager = AuthManager.shared
 
     var body: some View {
         if authManager.isAuthenticated {
@@ -118,7 +118,7 @@ extension View {
 
 /// Presents AuthManager's sign-in, authorization and account errors, which would otherwise go unseen.
 private struct AuthErrorAlertModifier: ViewModifier {
-    @ObservedObject private var authManager = AuthManager.shared
+    private var authManager = AuthManager.shared
 
     func body(content: Content) -> some View {
         content.alert(

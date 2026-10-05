@@ -4,7 +4,7 @@ struct SeasonDetailView: View {
     let seriesId: Int
     let seasonNumber: Int
     let seriesTitle: String
-    @State var spoilerSettings: SpoilerSettings
+    private var settings = SettingsStore.shared
     
     @State private var viewModel = SeasonDetailViewModel()
     
@@ -38,7 +38,7 @@ struct SeasonDetailView: View {
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(4)
-                                    .redacted(reason: spoilerSettings.hideSummaries ? .placeholder : [])
+                                    .redacted(reason: settings.spoilers.hideSummaries ? .placeholder : [])
                             }
                         }
                     }
@@ -51,7 +51,7 @@ struct SeasonDetailView: View {
                     LazyVStack(spacing: 16) {
                         if let episodes = season.episodes {
                             ForEach(episodes) { episode in
-                                EpisodeRowView(episode: episode, settings: spoilerSettings)
+                                EpisodeRowView(episode: episode, settings: settings.spoilers)
                             }
                         }
                     }
@@ -71,7 +71,6 @@ struct SeasonDetailView: View {
         .navigationTitle(seriesTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            spoilerSettings = SpoilerSettings.load()
             await viewModel.load(seriesId: seriesId, seasonNumber: seasonNumber)
         }
     }

@@ -1,9 +1,5 @@
 import Foundation
 
-extension Notification.Name {
-    static let discoverSettingsChanged = Notification.Name("discoverSettingsChanged")
-}
-
 // MARK: - Date Range Configuration
 
 enum DateRangeType: String, Codable, CaseIterable {
@@ -563,7 +559,6 @@ struct DiscoverSettings: Codable, Equatable {
         do {
             let data = try JSONEncoder().encode(self)
             defaults.set(data, forKey: DiscoverSettings.key)
-            NotificationCenter.default.post(name: .discoverSettingsChanged, object: nil)
         } catch {
             Log.settings.error("Failed to encode discover settings: \(error.localizedDescription)")
         }

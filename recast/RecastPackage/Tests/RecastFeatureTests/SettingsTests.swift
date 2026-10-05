@@ -103,3 +103,22 @@ struct SettingsTests {
         #expect(!settings.orderedListIds.contains("custom-2"))
     }
 }
+
+@MainActor
+@Suite("SettingsStore")
+struct SettingsStoreTests {
+    @Test func changesPersistAutomatically() {
+        let name = "SettingsStoreTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        let store = SettingsStore(defaults: defaults)
+        store.spoilers.hideSummaries = true
+        store.discover.toggle("top-rated-movies")
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.spoilers.hideSummaries)
+        #expect(reloaded.discover.isEnabled("top-rated-movies") == store.discover.isEnabled("top-rated-movies"))
+        #expect(reloaded.discover == store.discover)
+    }
+}

@@ -2,7 +2,8 @@ import SwiftUI
 
 struct DiscoverView: View {
     @State private var viewModel = DiscoverViewModel()
-    @StateObject private var authManager = AuthManager.shared
+    private var authManager = AuthManager.shared
+    private var settings = SettingsStore.shared
     @State private var showingSettings = false
     @State private var showingAccount = false
     @AppStorage("isCompactMode") private var isCompactMode = false
@@ -146,7 +147,7 @@ struct DiscoverView: View {
                 }
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .discoverSettingsChanged)) { _ in
+        .onChange(of: settings.discover) {
             viewModel.settingsDidChange()
         }
     }
