@@ -1,25 +1,20 @@
-# reCast2 Roadmap
+# Recast Roadmap
 
-## Planned Features
+## Shipped
 
-### 1. Person Details & Filmography
-- **Goal:** Allow users to tap on a cast member to see more information.
-- **Features:**
-  - Dedicated `PersonDetailView`.
-  - Biography and profile photo.
-  - "Known For" filmography list (movies and TV shows).
-  - Navigation from Detail views to Person views and back to media.
+- **Person details & filmography**: biography, profile photo, and a "Known For" list linking back to titles.
+- **Video gallery**: trailers, teasers, clips and featurettes, ordered trailers-first.
+- **Watch providers**: stream / rent / buy / free / ads, for the device's region (data from JustWatch).
+- **Pagination**: See All, search results and custom lists load more as you scroll.
+- **Offline fallback**: cached results are shown when TMDB can't be reached.
+- **Accessibility**: VoiceOver labels throughout, adjustable star rating, Dynamic Type support.
 
-### 2. Enhanced Video Gallery (✅ Implemented)
-- **Goal:** Expand beyond the single "Watch Trailer" button.
-- **Features:**
-  - Fetch full list of videos (Teasers, Behind the Scenes, Bloopers, Clips).
-  - Horizontal scrollable gallery of video thumbnails.
-  - In-app playback or improved YouTube integration.
+## Ideas under consideration
 
-### 3. Watch Providers (In Progress)
-- **Goal:** Show users where to stream, rent, or buy content.
-- **Features:**
-  - "Where to Watch" button in detail views.
-  - Modal sheet displaying provider logos (Netflix, Apple TV, etc.).
-  - Categorized by Stream, Rent, Buy.
+- iOS 26 search tab (`Tab(role: .search)`), Liquid Glass styling, tab bar minimizing on scroll
+- Send `language` / `region` with requests so lists like Now Playing match the device locale
+- Favorite / Watchlist directly from the poster context menu, with haptics
+- Recent searches
+- Share button on detail pages; open `themoviedb.org` links in the app
+- iPad: adaptive grids and sidebar layout
+- "Trending today" widget

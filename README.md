@@ -33,7 +33,7 @@ Try the latest public beta on TestFlight:
 
 ### Requirements
 
-- Xcode 16 or later
+- Xcode 16.3 or later (Swift 6.1)
 - iOS 18.4 or later
 - A TMDB account with a v3 API key and v4 access token
 
