@@ -1,29 +1,55 @@
 import Foundation
+import Synchronization
 
 struct TMDBConfig {
-    // In a real app, this should be obfuscated or fetched securely.
-    // We will allow the user to input this in the Settings view.
+    // Credentials are entered by the user in Settings and stored in the Keychain.
     private static let keyStorageKey = "tmdb_api_key"
-    
-    static var apiKey: String {
-        get {
-            UserDefaults.standard.string(forKey: keyStorageKey) ?? ""
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: keyStorageKey)
-        }
-    }
-    
     private static let v4TokenKey = "tmdb_v4_token"
-    static var v4AccessToken: String {
-        get {
-            UserDefaults.standard.string(forKey: v4TokenKey) ?? ""
-        }
-        set {
-            UserDefaults.standard.set(newValue, forKey: v4TokenKey)
-        }
+    private static let keychain = KeychainHelper()
+    private static let keychainAccount = "tmdb"
+    /// Avoids a Keychain round trip on every request
+    private static let credentialCache = Mutex<[String: String]>([:])
+
+    static var apiKey: String {
+        get { credential(for: keyStorageKey) }
+        set { setCredential(newValue, for: keyStorageKey) }
     }
-    
+
+    static var v4AccessToken: String {
+        get { credential(for: v4TokenKey) }
+        set { setCredential(newValue, for: v4TokenKey) }
+    }
+
+    private static func credential(for key: String) -> String {
+        if let cached = credentialCache.withLock({ $0[key] }) {
+            return cached
+        }
+
+        var value = keychain.read(service: key, account: keychainAccount) ?? ""
+
+        // One-time move from UserDefaults, where earlier versions stored credentials
+        if value.isEmpty, let legacy = UserDefaults.standard.string(forKey: key), !legacy.isEmpty {
+            value = legacy
+            if keychain.save(legacy, service: key, account: keychainAccount) {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+
+        credentialCache.withLock { $0[key] = value }
+        return value
+    }
+
+    private static func setCredential(_ value: String, for key: String) {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            keychain.delete(service: key, account: keychainAccount)
+        } else {
+            keychain.save(trimmed, service: key, account: keychainAccount)
+        }
+        UserDefaults.standard.removeObject(forKey: key)
+        credentialCache.withLock { $0[key] = trimmed }
+    }
+
     private static let legacyBaseURLStorageKey = "tmdb_api_base_url"
     static let apiBaseURL = "https://api.themoviedb.org"
     
