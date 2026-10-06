@@ -2,6 +2,13 @@ import SwiftUI
 
 struct SearchView: View {
     @State private var viewModel = SearchViewModel()
+    @FocusState private var isSearchFieldFocused: Bool
+    /// Incremented by ContentView when the Search tab is tapped again
+    let searchActivationToken: Int
+
+    init(searchActivationToken: Int = 0) {
+        self.searchActivationToken = searchActivationToken
+    }
     
     let columns = [
         GridItem(.flexible(), spacing: 16),
@@ -79,7 +86,15 @@ struct SearchView: View {
                 }
                 .padding(.vertical)
             }
-            .searchable(text: $viewModel.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search movies & TV shows")
+            .searchable(
+                text: $viewModel.query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search movies & TV shows"
+            )
+            .searchFocused($isSearchFieldFocused)
+            .onChange(of: searchActivationToken) {
+                isSearchFieldFocused = true
+            }
             .task(id: viewModel.query) {
                 await viewModel.searchCurrentQuery()
             }
