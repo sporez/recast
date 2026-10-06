@@ -18,6 +18,7 @@ xcuserdata/
 *.xccheckout
 *.moved-aside
 DerivedData/
+.derivedData/
 *.hmap
 *.ipa
 *.dSYM.zip
