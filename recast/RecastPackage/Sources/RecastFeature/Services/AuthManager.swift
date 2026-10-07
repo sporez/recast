@@ -91,31 +91,24 @@ public final class AuthManager: NSObject {
     
     // MARK: - Authentication Flow
     
+    /// Signs in. With a read access token, one TMDB approval page grants both the account
+    /// session (favorites, watchlist, ratings) and list access; without one, it's the
+    /// classic sign-in and lists can be authorized later.
     public func login() {
         Task {
             do {
-                // Step 1: Create Request Token
-                let requestToken = try await createRequestToken()
-                
-                // Step 2: Authenticate via Web Session
-                let authURL = URL(string: "https://www.themoviedb.org/authenticate/\(requestToken)?redirect_to=\(redirectScheme)://auth")!
-                
-                let callbackURL = try await authenticate(url: authURL, callbackURLScheme: redirectScheme)
-                
-                // Verify we got a callback (though ASWebAuthenticationSession handles this mostly)
-                guard callbackURL.absoluteString.starts(with: "\(redirectScheme)://auth") else {
-                    throw AuthError.invalidCallback
+                if TMDBConfig.v4AccessToken.isEmpty {
+                    try await signInWithoutListAccess()
+                } else {
+                    do {
+                        try await signInWithListAccess()
+                    } catch AuthError.v4Unavailable {
+                        // A mistyped or revoked read token: fall back to the classic sign-in
+                        try await signInWithoutListAccess()
+                    }
                 }
-                
-                // Step 3: Create Session ID
-                let sessionId = try await createSessionId(requestToken: requestToken)
-                
-                // Step 4: Save to Keychain
-                keychain.save(sessionId, service: sessionKey, account: "tmdb")
-                
                 isAuthenticated = true
                 await fetchUserDetails()
-                
             } catch {
                 Log.auth.error("Login error: \(error.localizedDescription)")
                 if !Self.isUserCancellation(error) {
@@ -125,6 +118,59 @@ public final class AuthManager: NSObject {
         }
     }
     
+    /// v3 sign-in: request token, TMDB approval page, session.
+    private func signInWithoutListAccess() async throws {
+        let requestToken = try await createRequestToken()
+        let authURL = URL(string: "https://www.themoviedb.org/authenticate/\(requestToken)?redirect_to=\(redirectScheme)://auth")!
+        let callbackURL = try await authenticate(url: authURL, callbackURLScheme: redirectScheme)
+        guard callbackURL.absoluteString.starts(with: "\(redirectScheme)://auth") else {
+            throw AuthError.invalidCallback
+        }
+        let sessionId = try await createSessionId(requestToken: requestToken)
+        keychain.save(sessionId, service: sessionKey, account: "tmdb")
+    }
+
+    /// v4 sign-in: one approval page gives a list-access token, which TMDB converts into a
+    /// v3 session for everything else.
+    private func signInWithListAccess() async throws {
+        let requestToken: String
+        do {
+            requestToken = try await createV4RequestToken()
+        } catch {
+            throw AuthError.v4Unavailable
+        }
+        let authURL = URL(string: "https://www.themoviedb.org/auth/access?request_token=\(requestToken)")!
+        let callbackURL = try await authenticate(url: authURL, callbackURLScheme: redirectScheme)
+        guard callbackURL.absoluteString.starts(with: "\(redirectScheme)://") else {
+            throw AuthError.invalidCallback
+        }
+        let (accessToken, accountId) = try await createV4AccessToken(requestToken: requestToken)
+        guard let accountId, !accountId.isEmpty else {
+            throw AuthError.apiError("TMDB did not return an account ID")
+        }
+        let sessionId = try await convertToSession(accessToken: accessToken)
+        keychain.save(accessToken, service: v4AccessTokenKey, account: "tmdb")
+        keychain.save(accountId, service: v4AccountIdKey, account: "tmdb")
+        keychain.save(sessionId, service: sessionKey, account: "tmdb")
+        hasV4WriteAccess = true
+    }
+
+    nonisolated static let convertSessionPath = "/authentication/session/convert/4"
+
+    /// Turns a v4 access token into a v3 session id.
+    private func convertToSession(accessToken: String) async throws -> String {
+        let (data, response) = try await send(path: Self.convertSessionPath, method: "POST",
+                                              json: ["access_token": accessToken])
+        guard (200...299).contains(response.statusCode) else {
+            throw AuthError.apiError(apiErrorMessage(data, status: response.statusCode))
+        }
+        let sessionResponse = try JSONDecoder().decode(SessionIdResponse.self, from: data)
+        guard let sessionId = sessionResponse.sessionId else {
+            throw AuthError.apiError("Failed to create a session")
+        }
+        return sessionId
+    }
+
     public func logout() {
         let sessionId = self.sessionId
         let v4Token = authorizedV4AccessToken
@@ -363,6 +409,8 @@ extension AuthManager: ASWebAuthenticationPresentationContextProviding {
 // MARK: - Helper Structs
 
 enum AuthError: Error, LocalizedError {
+    /// The read access token couldn't start a v4 sign-in
+    case v4Unavailable
     case invalidURL
     case invalidCallback
     case couldNotStartSignIn
@@ -374,6 +422,7 @@ enum AuthError: Error, LocalizedError {
         case .invalidCallback: return "Authentication was canceled or failed"
         case .couldNotStartSignIn: return "Couldn't open the TMDB sign-in page. Please try again."
         case .apiError(let msg): return msg
+        case .v4Unavailable: return "TMDB didn't accept your read access token for sign-in."
         }
     }
 }

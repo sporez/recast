@@ -70,3 +70,19 @@ struct RequestBuilderTests {
         #expect(TMDBError.http(status: 422, message: "Bad field").errorDescription == "Bad field")
     }
 }
+
+@Suite("Single sign-in")
+struct SingleSignInTests {
+    @Test("Converting a v4 token to a session posts to TMDB with the read token, not in the URL")
+    func convertRequest() throws {
+        let body = try JSONSerialization.data(withJSONObject: ["access_token": "user-token"])
+        let (request, usedAuthorizedToken) = try TMDBService.makeRequest(
+            path: AuthManager.convertSessionPath, method: "POST", body: body,
+            credentials: TMDBCredentials(apiKey: "", readToken: "read-token", authorizedToken: nil))
+        #expect(request.url?.path == "/3/authentication/session/convert/4")
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer read-token")
+        #expect(request.url?.query?.contains("user-token") != true)
+        #expect(!usedAuthorizedToken)
+    }
+}

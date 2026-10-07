@@ -147,6 +147,19 @@ struct ListsView: View {
                 }
             }
 
+            if !AuthManager.shared.hasV4WriteAccess {
+                Section {
+                    Button {
+                        showListAccessInfo = true
+                    } label: {
+                        Label("Enable Lists…", systemImage: "list.bullet")
+                            .foregroundStyle(.primary)
+                    }
+                } footer: {
+                    Text("Creating and editing your own lists needs list access from TMDB.")
+                }
+            }
+
             if !custom.isEmpty {
                 Section("My Lists") {
                     ForEach(custom) { section in
