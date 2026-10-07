@@ -42,6 +42,14 @@ struct TVDetailView: View {
                     }
                     
                     VStack(alignment: .leading, spacing: 24) {
+                        // Unreleased titles have nowhere to watch yet
+                        if !DateUtils.isInFuture(show.firstAirDate) {
+                            WhereToWatchStrip(summary: WatchSummary(result: viewModel.watchProviders?.results[WatchProvidersViewModel.currentRegion]),
+                                              region: WatchProvidersViewModel.currentRegion) {
+                                showWatchProviders = true
+                            }
+                        }
+
                         if let tagline = show.tagline, !tagline.isEmpty {
                             Text(tagline)
                                 .font(.headline.italic())
@@ -72,10 +80,7 @@ struct TVDetailView: View {
                             
                             Spacer()
                             
-                            DetailActionButtons(
-                                onWhereToWatch: { showWatchProviders = true },
-                                onHideSpoilers: { showSpoilerSettings = true }
-                            )
+                            DetailActionButtons(onHideSpoilers: { showSpoilerSettings = true })
                         }
                         
                         // Seasons
@@ -179,7 +184,8 @@ struct TVDetailView: View {
             SpoilerSettingsView(title: viewModel.show?.name ?? "TV Show", settings: $settings.spoilers)
         }
         .sheet(isPresented: $showWatchProviders) {
-            WatchProvidersView(id: id, type: .tv, title: viewModel.show?.name ?? "", posterPath: viewModel.show?.posterPath)
+            WatchProvidersView(id: id, type: .tv, title: viewModel.show?.name ?? "", posterPath: viewModel.show?.posterPath,
+                               preloaded: viewModel.watchProviders)
         }
         .sheet(isPresented: $showLoginSheet) {
             AccountView()

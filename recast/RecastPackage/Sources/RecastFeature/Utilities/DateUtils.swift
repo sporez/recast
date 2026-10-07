@@ -51,6 +51,12 @@ struct DateUtils {
         }
     }
     
+    /// True for a date after today (an unreleased title). Missing dates count as not in the future.
+    static func isInFuture(_ dateString: String?, relativeTo today: Date = Date()) -> Bool {
+        guard let dateString, let date = inputFormatter.date(from: dateString) else { return false }
+        return date > today
+    }
+
     static func formatYear(_ dateString: String?) -> String? {
         guard let dateString = dateString,
               let date = inputFormatter.date(from: dateString) else {

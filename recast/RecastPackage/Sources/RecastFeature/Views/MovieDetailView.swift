@@ -40,6 +40,14 @@ struct MovieDetailView: View {
                     }
                     
                     VStack(alignment: .leading, spacing: 24) {
+                        // Unreleased titles have nowhere to watch yet
+                        if !DateUtils.isInFuture(movie.releaseDate) {
+                            WhereToWatchStrip(summary: WatchSummary(result: viewModel.watchProviders?.results[WatchProvidersViewModel.currentRegion]),
+                                              region: WatchProvidersViewModel.currentRegion) {
+                                showWatchProviders = true
+                            }
+                        }
+
                         // Tagline
                         if let tagline = movie.tagline, !tagline.isEmpty {
                             Text(tagline)
@@ -78,10 +86,7 @@ struct MovieDetailView: View {
                             
                             Spacer()
                             
-                            DetailActionButtons(
-                                onWhereToWatch: { showWatchProviders = true },
-                                onHideSpoilers: { showSpoilerSettings = true }
-                            )
+                            DetailActionButtons(onHideSpoilers: { showSpoilerSettings = true })
                         }
                         
                         // Cast
@@ -136,7 +141,8 @@ struct MovieDetailView: View {
             SpoilerSettingsView(title: viewModel.movie?.title ?? "Movie", settings: $settings.spoilers)
         }
         .sheet(isPresented: $showWatchProviders) {
-            WatchProvidersView(id: id, type: .movie, title: viewModel.movie?.title ?? "", posterPath: viewModel.movie?.posterPath)
+            WatchProvidersView(id: id, type: .movie, title: viewModel.movie?.title ?? "", posterPath: viewModel.movie?.posterPath,
+                               preloaded: viewModel.watchProviders)
         }
         .sheet(isPresented: $showLoginSheet) {
             AccountView()

@@ -8,12 +8,13 @@ struct WatchProvidersView: View {
     @Environment(\.dismiss) var dismiss
     @State private var viewModel: WatchProvidersViewModel
     
-    init(id: Int, type: MediaType, title: String, posterPath: String?) {
+    /// Providers already loaded with the title's details, so the sheet doesn't fetch again
+    init(id: Int, type: MediaType, title: String, posterPath: String?, preloaded: WatchProviderResponse? = nil) {
         self.id = id
         self.type = type
         self.title = title
         self.posterPath = posterPath
-        _viewModel = State(initialValue: WatchProvidersViewModel(id: id, type: type))
+        _viewModel = State(initialValue: WatchProvidersViewModel(id: id, type: type, preloaded: preloaded))
     }
     
     var body: some View {
@@ -83,7 +84,7 @@ struct WatchProvidersView: View {
             .navigationTitle("Watch Providers")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) {
                     Button {
                         dismiss()
                     } label: {
@@ -93,6 +94,7 @@ struct WatchProvidersView: View {
                 }
             }
         }
+        .presentationDragIndicator(.visible)
         .task {
             await viewModel.load()
         }
@@ -152,12 +154,14 @@ final class WatchProvidersViewModel {
     @ObservationIgnored private let id: Int
     @ObservationIgnored private let type: MediaType
     @ObservationIgnored private let client: any TMDBClient
+    @ObservationIgnored private let preloaded: WatchProviderResponse?
 
     init(id: Int, type: MediaType, region: String = WatchProvidersViewModel.currentRegion,
-         client: any TMDBClient = TMDBService.shared) {
+         preloaded: WatchProviderResponse? = nil, client: any TMDBClient = TMDBService.shared) {
         self.id = id
         self.type = type
         self.region = region
+        self.preloaded = preloaded
         self.client = client
     }
 
@@ -167,6 +171,11 @@ final class WatchProvidersViewModel {
     }
 
     func load() async {
+        if let preloaded {
+            providerResult = preloaded.results[region]
+            isUnavailableInRegion = providerResult == nil
+            return
+        }
         isLoading = true
         error = nil
         isUnavailableInRegion = false

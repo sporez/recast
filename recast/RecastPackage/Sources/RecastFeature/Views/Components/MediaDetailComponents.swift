@@ -194,12 +194,10 @@ struct TrailerButton: View {
 }
 
 struct DetailActionButtons: View {
-    let onWhereToWatch: () -> Void
     let onHideSpoilers: () -> Void
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            actionButton("Where to Watch", action: onWhereToWatch)
             actionButton("Hide Spoilers", action: onHideSpoilers)
         }
     }
