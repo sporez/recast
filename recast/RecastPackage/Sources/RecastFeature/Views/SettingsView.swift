@@ -46,6 +46,18 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Toggle("Hide cast character names", isOn: spoilerBinding(\.hideCharacterNames))
+                    Toggle("Hide cast episode counts", isOn: spoilerBinding(\.hideEpisodeCounts))
+                    Toggle("Hide episode titles", isOn: spoilerBinding(\.hideEpisodeTitles))
+                    Toggle("Hide episode thumbnails", isOn: spoilerBinding(\.hideEpisodeThumbnails))
+                    Toggle("Hide summaries", isOn: spoilerBinding(\.hideSummaries))
+                } header: {
+                    Text("Spoilers")
+                } footer: {
+                    Text("Applies to every movie and show. Tap any hidden detail to reveal just that one.")
+                }
+
+                Section {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Upcoming Popularity Threshold")
@@ -283,6 +295,13 @@ struct SettingsView: View {
                 Text("This will clear all cached API responses and images. The app will reload data from TMDB.")
             }
         }
+    }
+
+    private func spoilerBinding(_ keyPath: WritableKeyPath<SpoilerSettings, Bool>) -> Binding<Bool> {
+        Binding(
+            get: { store.spoilers[keyPath: keyPath] },
+            set: { store.spoilers[keyPath: keyPath] = $0 }
+        )
     }
 
     private func loadCustomLists() async {
