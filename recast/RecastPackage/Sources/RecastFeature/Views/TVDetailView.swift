@@ -23,6 +23,7 @@ struct TVDetailView: View {
                         backdropPath: show.backdropPath,
                         posterPath: show.posterPath,
                         voteAverage: show.voteAverage,
+                        voteCount: show.voteCount,
                         releaseDate: show.firstAirDate,
                         runtimeOrSeasons: MediaFormat.seasonCount(show.numberOfSeasons),
                         genres: show.genres

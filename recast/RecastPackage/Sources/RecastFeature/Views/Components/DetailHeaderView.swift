@@ -5,6 +5,7 @@ struct DetailHeaderView: View {
     let backdropPath: String?
     let posterPath: String?
     let voteAverage: Double
+    let voteCount: Int
     let releaseDate: String?
     let runtimeOrSeasons: String?
     let genres: [Genre]?
@@ -69,8 +70,15 @@ struct DetailHeaderView: View {
                             .foregroundStyle(.primary)
                         
                         HStack {
-                            CircularRatingView(rating: voteAverage)
-                                .frame(width: 40, height: 40)
+                            switch ScoreDisplay(voteAverage: voteAverage, voteCount: voteCount) {
+                            case .rated(let score):
+                                CircularRatingView(rating: score)
+                                    .frame(width: 40, height: 40)
+                            case .unrated:
+                                Text("No ratings yet")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
                             
                             VStack(alignment: .leading) {
                                 if let date = DateUtils.formattedDate(releaseDate) {

@@ -23,6 +23,7 @@ struct MovieDetailView: View {
                         backdropPath: movie.backdropPath,
                         posterPath: movie.posterPath,
                         voteAverage: movie.voteAverage,
+                        voteCount: movie.voteCount,
                         releaseDate: movie.releaseDate,
                         runtimeOrSeasons: MediaFormat.runtime(minutes: movie.runtime),
                         genres: movie.genres
