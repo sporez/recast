@@ -72,7 +72,7 @@ struct TVDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        OverviewSection(text: show.overview, isHidden: settings.spoilers.hideSummaries)
+                        OverviewSection(text: viewModel.overview, isHidden: settings.spoilers.hideSummaries)
 
                         TrailerButton(video: viewModel.bestTrailer)
 

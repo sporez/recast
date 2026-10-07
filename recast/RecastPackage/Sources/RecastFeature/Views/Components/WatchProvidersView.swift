@@ -167,7 +167,7 @@ final class WatchProvidersViewModel {
 
     /// Providers are listed per country; use the device's region (US if it has none).
     nonisolated static var currentRegion: String {
-        Locale.current.region?.identifier ?? "US"
+        TMDBLocale.region
     }
 
     func load() async {

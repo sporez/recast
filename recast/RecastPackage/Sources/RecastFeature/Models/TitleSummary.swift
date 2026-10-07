@@ -3,10 +3,12 @@ import Foundation
 /// The header line and the Details rows for title pages.
 enum TitleSummary {
     /// "2017 · 2h 11m · PG-13", or "Coming Dec 15, 2027 · PG-13" before release.
-    static func movieLine(_ movie: Movie, certification: String?, today: Date = Date()) -> String? {
-        let when = DateUtils.isInFuture(movie.releaseDate, relativeTo: today)
-            ? DateUtils.formattedDate(movie.releaseDate).map { "Coming \($0)" }
-            : DateUtils.formatYear(movie.releaseDate)
+    /// `releaseDate` overrides TMDB's primary date, e.g. with the local theatrical date.
+    static func movieLine(_ movie: Movie, releaseDate: String? = nil, certification: String?, today: Date = Date()) -> String? {
+        let date = releaseDate ?? movie.releaseDate
+        let when = DateUtils.isInFuture(date, relativeTo: today)
+            ? DateUtils.formattedDate(date).map { "Coming \($0)" }
+            : DateUtils.formatYear(date)
         let parts = [when, MediaFormat.runtime(minutes: movie.runtime), certification].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -24,9 +26,9 @@ enum TitleSummary {
         var id: String { label }
     }
 
-    static func movieFacts(_ movie: Movie, locale: Locale = .current) -> [Fact] {
+    static func movieFacts(_ movie: Movie, releaseDate: String? = nil, locale: Locale = .current) -> [Fact] {
         var facts: [Fact] = []
-        if let date = DateUtils.formattedDate(movie.releaseDate) {
+        if let date = DateUtils.formattedDate(releaseDate ?? movie.releaseDate) {
             facts.append(Fact(label: "Released", value: date))
         }
         if let status = movie.status, !status.isEmpty {

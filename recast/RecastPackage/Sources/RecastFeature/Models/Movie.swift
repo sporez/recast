@@ -151,6 +151,14 @@ struct ReleaseDatesResponse: Codable, Sendable {
         results = try c.decodeIfPresent(LossyArray<Country>.self, forKey: .results)?.elements ?? []
     }
 
+    /// The local theatrical release date (yyyy-MM-dd) for a country, if TMDB has one.
+    func localReleaseDate(for region: String) -> String? {
+        let releases = results.first { $0.country == region }?.releaseDates ?? []
+        let preferred = releases.first { $0.type == 3 } ?? releases.first { $0.type == 2 }
+        guard let date = preferred?.releaseDate, date.count >= 10 else { return nil }
+        return String(date.prefix(10))
+    }
+
     /// The certification (e.g. "PG-13") for a country, preferring the theatrical release,
     /// falling back to the US; nil when neither has one.
     func certification(for region: String) -> String? {

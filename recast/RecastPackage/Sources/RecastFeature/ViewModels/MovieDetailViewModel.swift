@@ -21,16 +21,37 @@ final class MovieDetailViewModel {
     private(set) var loadError: String?
     let account: MediaAccountModel
 
-    @ObservationIgnored private let client: any TMDBClient
+    /// Filled in from English when the user's language has no overview
+    private(set) var fallbackOverview: String?
+    /// The theatrical date in the user's country, when it differs from TMDB's primary date
+    private(set) var localReleaseDate: String?
 
-    init(id: Int, client: any TMDBClient = TMDBService.shared) {
+    @ObservationIgnored private let client: any TMDBClient
+    @ObservationIgnored private let language: String
+    @ObservationIgnored private let region: String
+
+    init(id: Int, client: any TMDBClient = TMDBService.shared,
+         language: String = TMDBLocale.language, region: String = TMDBLocale.region) {
         self.id = id
         self.client = client
+        self.language = language
+        self.region = region
         self.account = MediaAccountModel(mediaId: id, mediaType: .movie, client: client)
     }
 
     var bestTrailer: Video? {
         videos.first
+    }
+
+    /// The overview in the user's language, or in English when there isn't one.
+    var overview: String {
+        if let overview = movie?.overview, !overview.isEmpty { return overview }
+        return fallbackOverview ?? ""
+    }
+
+    /// The release date to show: the local theatrical date when known.
+    var releaseDate: String? {
+        localReleaseDate ?? movie?.releaseDate
     }
 
     /// TMDB's recommendations (based on what people watch together), or similar titles
@@ -76,7 +97,12 @@ final class MovieDetailViewModel {
             recommendations = bundle.recommendations?.results ?? []
             watchProviders = bundle.watchProviders
             releaseDates = bundle.releaseDates
-            certification = bundle.releaseDates?.certification(for: WatchProvidersViewModel.currentRegion)
+            certification = bundle.releaseDates?.certification(for: region)
+            localReleaseDate = bundle.releaseDates?.localReleaseDate(for: region)
+            if bundle.movie.overview.isEmpty && !TMDBLocale.isEnglish(language) {
+                let english: Movie? = try? await client.fetch(.movieDetailsInEnglish(id))
+                fallbackOverview = english?.overview
+            }
         } catch {
             if !error.isCancellation {
                 loadError = error.localizedDescription

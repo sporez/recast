@@ -32,7 +32,7 @@ struct MovieDetailView: View {
                         posterPath: movie.posterPath,
                         voteAverage: movie.voteAverage,
                         voteCount: movie.voteCount,
-                        metaLine: TitleSummary.movieLine(movie, certification: viewModel.certification),
+                        metaLine: TitleSummary.movieLine(movie, releaseDate: viewModel.releaseDate, certification: viewModel.certification),
                         genres: movie.genres
                     )
 
@@ -45,7 +45,7 @@ struct MovieDetailView: View {
                     // Lookup first: where to watch, who's in it and who made it, then the rest
                     VStack(alignment: .leading, spacing: 24) {
                         // Unreleased titles have nowhere to watch yet
-                        if !DateUtils.isInFuture(movie.releaseDate) {
+                        if !DateUtils.isInFuture(viewModel.releaseDate) {
                             WhereToWatchStrip(summary: WatchSummary(result: viewModel.watchProviders?.results[WatchProvidersViewModel.currentRegion]),
                                               region: WatchProvidersViewModel.currentRegion) {
                                 showWatchProviders = true
@@ -68,7 +68,7 @@ struct MovieDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
 
-                        OverviewSection(text: movie.overview, isHidden: settings.spoilers.hideSummaries)
+                        OverviewSection(text: viewModel.overview, isHidden: settings.spoilers.hideSummaries)
 
                         TrailerButton(video: viewModel.bestTrailer)
 
@@ -87,7 +87,7 @@ struct MovieDetailView: View {
                                 .padding(.horizontal, -16)
                         }
 
-                        TitleFactsSection(facts: TitleSummary.movieFacts(movie))
+                        TitleFactsSection(facts: TitleSummary.movieFacts(movie, releaseDate: viewModel.releaseDate))
                     }
                     .padding(.horizontal)
                 } else if let error = viewModel.loadError {

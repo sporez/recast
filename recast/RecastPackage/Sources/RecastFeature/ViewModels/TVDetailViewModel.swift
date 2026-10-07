@@ -19,16 +19,30 @@ final class TVDetailViewModel {
     private(set) var loadError: String?
     let account: MediaAccountModel
 
-    @ObservationIgnored private let client: any TMDBClient
+    /// Filled in from English when the user's language has no overview
+    private(set) var fallbackOverview: String?
 
-    init(id: Int, client: any TMDBClient = TMDBService.shared) {
+    @ObservationIgnored private let client: any TMDBClient
+    @ObservationIgnored private let language: String
+    @ObservationIgnored private let region: String
+
+    init(id: Int, client: any TMDBClient = TMDBService.shared,
+         language: String = TMDBLocale.language, region: String = TMDBLocale.region) {
         self.id = id
         self.client = client
+        self.language = language
+        self.region = region
         self.account = MediaAccountModel(mediaId: id, mediaType: .tv, client: client)
     }
 
     var bestTrailer: Video? {
         videos.first
+    }
+
+    /// The overview in the user's language, or in English when there isn't one.
+    var overview: String {
+        if let overview = show?.overview, !overview.isEmpty { return overview }
+        return fallbackOverview ?? ""
     }
 
     /// TMDB's recommendations (based on what people watch together), or similar titles
@@ -75,7 +89,11 @@ final class TVDetailViewModel {
             similar = bundle.similar?.results ?? []
             recommendations = bundle.recommendations?.results ?? []
             watchProviders = bundle.watchProviders
-            contentRating = bundle.contentRatings?.rating(for: WatchProvidersViewModel.currentRegion)
+            contentRating = bundle.contentRatings?.rating(for: region)
+            if bundle.show.overview.isEmpty && !TMDBLocale.isEnglish(language) {
+                let english: TVShow? = try? await client.fetch(.tvDetailsInEnglish(id))
+                fallbackOverview = english?.overview
+            }
         } catch {
             if !error.isCancellation {
                 loadError = error.localizedDescription

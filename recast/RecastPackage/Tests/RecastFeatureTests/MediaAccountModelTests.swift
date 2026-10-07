@@ -167,7 +167,7 @@ struct DetailViewModelTests {
          "watch/providers": {"results": {"US": {"link": "https://x", "flatrate": [{"provider_id": 337, "provider_name": "Disney Plus", "display_priority": 1}]}}}}
         """#
         let client = StubTMDBClient { _, _ in json }
-        let viewModel = MovieDetailViewModel(id: 1, client: client)
+        let viewModel = MovieDetailViewModel(id: 1, client: client, language: "en-US")
 
         await viewModel.load()
 

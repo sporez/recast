@@ -44,7 +44,8 @@ struct CacheConfiguration: Codable, Sendable {
             return discoverTTL
         case .nowPlayingMovies, .upcomingMovies, .onTheAirTV, .airingTodayTV:
             return discoverTTL
-        case .movieDetails, .tvDetails, .tvSeasonDetails, .personDetails, .collection:
+        case .movieDetails, .tvDetails, .tvSeasonDetails, .personDetails, .collection,
+             .movieDetailsInEnglish, .tvDetailsInEnglish:
             return detailsTTL
         case .similarMovies, .similarTV, .movieRecommendations, .tvRecommendations:
             return discoverTTL
@@ -290,7 +291,8 @@ actor CacheService {
     /// Readable key identifying an endpoint's response. Credentials are excluded so they never reach disk.
     static func cacheKey(for endpoint: TMDBEndpoint) -> String {
         var key = endpoint.path
-        let queryItems = endpoint.queryItems.filter { !excludedQueryNames.contains($0.name) }
+        // Language and region are part of the key, so changing them doesn't serve old copies
+        let queryItems = (endpoint.queryItems + endpoint.localeQueryItems).filter { !excludedQueryNames.contains($0.name) }
         if !queryItems.isEmpty {
             let queryString = queryItems
                 .sorted { $0.name < $1.name }

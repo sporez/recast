@@ -24,6 +24,9 @@ enum TMDBEndpoint: Hashable, Sendable {
     case movieGenres
     case tvGenres
     case collection(Int)
+    /// Details in English, for filling in an overview the user's language doesn't have
+    case movieDetailsInEnglish(Int)
+    case tvDetailsInEnglish(Int)
     case similarMovies(Int)
     case similarTV(Int)
     case movieRecommendations(Int)
@@ -89,6 +92,8 @@ enum TMDBEndpoint: Hashable, Sendable {
         case .searchPeople: return "/search/person"
         case .movieGenres: return "/genre/movie/list"
         case .collection(let id): return "/collection/\(id)"
+        case .movieDetailsInEnglish(let id): return "/movie/\(id)"
+        case .tvDetailsInEnglish(let id): return "/tv/\(id)"
         case .tvGenres: return "/genre/tv/list"
         case .similarMovies(let id): return "/movie/\(id)/similar"
         case .similarTV(let id): return "/tv/\(id)/similar"
@@ -354,7 +359,7 @@ actor TMDBService {
         var attempt = 0
         while true {
             let (request, usedAuthorizedToken) = try Self.makeRequest(
-                path: endpoint.path, queryItems: endpoint.queryItems, method: method, body: body,
+                path: endpoint.path, queryItems: endpoint.queryItems + endpoint.localeQueryItems, method: method, body: body,
                 credentials: credentials, preferApiKey: preferApiKey
             )
             let (data, response) = try await Self.apiSession.data(for: request)
