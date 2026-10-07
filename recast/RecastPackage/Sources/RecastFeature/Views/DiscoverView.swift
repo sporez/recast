@@ -226,7 +226,7 @@ struct AnyMediaSection: View {
                 }
                 .buttonStyle(PlainButtonStyle())
             } else {
-                SectionHeader(title: title, isCompact: isCompact)
+                SectionHeader(title: title, isCompact: isCompact, showsChevron: false)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
@@ -285,7 +285,7 @@ struct MediaSection<T: MediaItem>: View {
                 }
                 .buttonStyle(PlainButtonStyle())
             } else {
-                SectionHeader(title: title, isCompact: isCompact)
+                SectionHeader(title: title, isCompact: isCompact, showsChevron: false)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
