@@ -122,3 +122,12 @@ struct SettingsStoreTests {
         #expect(reloaded.discover == store.discover)
     }
 }
+
+@Suite("About")
+struct AboutTests {
+    @Test func versionIncludesBuild() {
+        #expect(AppVersion.text(["CFBundleShortVersionString": "1.0", "CFBundleVersion": "12"]) == "1.0 (12)")
+        #expect(AppVersion.text(["CFBundleShortVersionString": "1.0"]) == "1.0")
+        #expect(AppVersion.text(nil) == "?")
+    }
+}

@@ -40,6 +40,9 @@ final class ScreenTourTests: XCTestCase {
         app.swipeUp()
         pause(1)
         snap("s03-settings-lists")
+        for _ in 0..<4 { app.swipeUp() }
+        pause(1)
+        snap("s04-settings-about")
     }
 
     @MainActor

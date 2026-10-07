@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var cacheStats = CacheService.CacheStats()
     @State private var showClearCacheAlert = false
     @State private var reorderTrigger = 0
+    @State private var safariURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -269,6 +270,8 @@ struct SettingsView: View {
 
                                 .environment(\.editMode, .constant(.active))
 
+                AboutSection(safariURL: $safariURL)
+
                 
             }
             .navigationTitle("Settings")
@@ -283,6 +286,7 @@ struct SettingsView: View {
                 await loadCustomLists()
                 await loadCacheStats()
             }
+            .safariSheet(url: $safariURL)
             .alert("Clear Cache", isPresented: $showClearCacheAlert) {
                 Button("Cancel", role: .cancel) {}
                 Button("Clear", role: .destructive) {
@@ -477,5 +481,56 @@ struct DiscoverListRow: View {
             Image(systemName: "line.3.horizontal")
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// Version, where the data comes from (TMDB's required notice) and how keys are kept.
+private struct AboutSection: View {
+    @Binding var safariURL: URL?
+
+    var body: some View {
+        Section {
+            LabeledContent("Version", value: AppVersion.text(Bundle.main.infoDictionary))
+            linkRow("The Movie Database (TMDB)", url: AppVersion.tmdbURL)
+            linkRow("Streaming availability by JustWatch", url: AppVersion.justWatchURL)
+            Label("Your TMDB keys and sign-in stay in this device's Keychain. Recast has no analytics or tracking.",
+                  systemImage: "lock.fill")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("About")
+        } footer: {
+            Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+        }
+    }
+
+    private func linkRow(_ title: String, url: URL) -> some View {
+        Button {
+            safariURL = url
+        } label: {
+            HStack {
+                Text(title)
+                    .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .tint(.primary)
+        .accessibilityAddTraits(.isLink)
+    }
+}
+
+enum AppVersion {
+    static let tmdbURL = URL(string: "https://www.themoviedb.org")!
+    static let justWatchURL = URL(string: "https://www.justwatch.com")!
+
+    /// "1.0 (12)" from the app's Info.plist.
+    static func text(_ info: [String: Any]?) -> String {
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        guard let build = info?["CFBundleVersion"] as? String, !build.isEmpty else { return version }
+        return "\(version) (\(build))"
     }
 }
