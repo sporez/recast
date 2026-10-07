@@ -7,6 +7,7 @@ struct AddToListSheet: View {
 
     @State private var account: MediaAccountModel
     @Environment(\.dismiss) private var dismiss
+    @State private var showListAccessInfo = false
 
     init(mediaId: Int, mediaType: MediaType, title: String) {
         self.mediaId = mediaId
@@ -45,7 +46,16 @@ struct AddToListSheet: View {
                     .disabled(account.isPending(.watchlist))
                 }
 
-                if !account.customLists.isEmpty {
+                if !account.hasListAccess && !account.isLoading {
+                    Section("My Lists") {
+                        Button {
+                            showListAccessInfo = true
+                        } label: {
+                            Label("Enable Lists…", systemImage: "list.bullet")
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                } else if !account.customLists.isEmpty {
                     Section("My Lists") {
                         ForEach(account.customLists) { list in
                             Button {
@@ -85,6 +95,7 @@ struct AddToListSheet: View {
             .task {
                 await account.load()
             }
+            .listAccessAlert(isPresented: $showListAccessInfo)
         }
         .presentationDetents([.medium, .large])
     }

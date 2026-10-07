@@ -5,6 +5,7 @@ import SwiftUI
 struct MediaListMenu: View {
     let account: MediaAccountModel
     let onLoginRequired: () -> Void
+    var onListAccessRequired: () -> Void = {}
     private var authManager = AuthManager.shared
 
     var body: some View {
@@ -28,7 +29,13 @@ struct MediaListMenu: View {
                     .disabled(account.isPending(.watchlist))
                 }
 
-                if !account.customLists.isEmpty {
+                if !account.hasListAccess {
+                    Section("Custom Lists") {
+                        Button(action: onListAccessRequired) {
+                            Label("Enable Lists…", systemImage: "list.bullet")
+                        }
+                    }
+                } else if !account.customLists.isEmpty {
                     Section("Custom Lists") {
                         ForEach(account.customLists) { list in
                             Button {

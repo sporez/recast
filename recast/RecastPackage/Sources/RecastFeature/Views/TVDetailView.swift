@@ -8,6 +8,7 @@ struct TVDetailView: View {
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
     @State private var showLoginSheet = false
+    @State private var showListAccessInfo = false
     /// The title moves into the bar once the header has scrolled away
     @State private var showsBarTitle = false
     
@@ -129,9 +130,9 @@ struct TVDetailView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 8) {
-                    MediaListMenu(account: viewModel.account) {
-                        showLoginSheet = true
-                    }
+                    MediaListMenu(account: viewModel.account,
+                                  onLoginRequired: { showLoginSheet = true },
+                                  onListAccessRequired: { showListAccessInfo = true })
 
                     ExternalLinksMenu(
                         mediaType: .tv,
@@ -155,6 +156,7 @@ struct TVDetailView: View {
         .sheet(isPresented: $showLoginSheet) {
             SignInPromptSheet()
         }
+        .listAccessAlert(isPresented: $showListAccessInfo)
         .task {
             await viewModel.load()
             if let show = viewModel.show {

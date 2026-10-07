@@ -101,6 +101,27 @@ struct MediaAccountModelTests {
         #expect(client.invalidations == 2)
     }
 
+    @Test("Without list access, custom lists aren't offered (adding to them would fail)")
+    func noListAccessHidesCustomLists() async {
+        let client = StubTMDBClient { _, endpoint in
+            switch endpoint {
+            case .accountLists:
+                return JSON.page([#"{"id": 8, "name": "Made on the website", "item_count": 1}"#])
+            case .accountStatesMovie:
+                return #"{"id": 42, "favorite": false, "rated": false, "watchlist": false}"#
+            default:
+                return JSON.ok
+            }
+        }
+        let signedInWithoutListAccess = AccountSession(sessionId: "s", accountId: 1, v4AccountId: nil)
+        let model = MediaAccountModel(mediaId: 42, mediaType: .movie, client: client, sessionProvider: { signedInWithoutListAccess })
+
+        await model.load()
+
+        #expect(model.customLists.isEmpty)
+        #expect(client.calls.allSatisfy { if case .v4ListItemStatus = $0.endpoint { false } else { true } })
+    }
+
     @Test("The watchlist is called Watchlist everywhere")
     func watchlistNaming() async {
         let client = StubTMDBClient { _, _ in JSON.ok }

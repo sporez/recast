@@ -34,6 +34,8 @@ final class MediaAccountModel {
     private(set) var isWatchlist = false
     private(set) var userRating: Double?
     private(set) var customLists: [TMDBList] = []
+    /// Custom lists can only be changed with list access (v4 authorization)
+    private(set) var hasListAccess = false
     private(set) var listsContainingItem: Set<Int> = []
     private(set) var isLoading = false
     /// Actions in flight; repeated taps are ignored until they finish
@@ -80,6 +82,7 @@ final class MediaAccountModel {
     }
 
     private func reset() {
+        hasListAccess = false
         isFavorite = false
         isWatchlist = false
         userRating = nil
@@ -106,6 +109,14 @@ final class MediaAccountModel {
     }
 
     private func loadCustomLists(_ session: AccountSession) async {
+        // Adding to a list goes through TMDB's v4 API; without list access it would fail,
+        // so don't offer lists at all
+        hasListAccess = session.v4AccountId != nil
+        guard hasListAccess else {
+            customLists = []
+            listsContainingItem = []
+            return
+        }
         var lists: [TMDBList] = []
 
         // v4 lists first (requires v4 authorization)

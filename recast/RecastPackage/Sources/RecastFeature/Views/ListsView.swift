@@ -12,7 +12,6 @@ struct ListsView: View {
     private var authManager = AuthManager.shared
     @State private var showCreateList = false
     @State private var showListAccessInfo = false
-    @State private var showAccount = false
     @State private var listToRename: TMDBList?
     @State private var renameText = ""
     @State private var listToDelete: TMDBList?
@@ -71,9 +70,6 @@ struct ListsView: View {
                     Task { await viewModel.load(forceRefresh: true) }
                 }
             }
-            .sheet(isPresented: $showAccount) {
-                AccountView()
-            }
             .alert("Rename List", isPresented: Binding(
                 get: { listToRename != nil },
                 set: { if !$0 { listToRename = nil } }
@@ -110,20 +106,7 @@ struct ListsView: View {
             } message: {
                 Text(viewModel.actionError ?? "")
             }
-            .alert("Lists Need Access", isPresented: $showListAccessInfo) {
-                if TMDBConfig.v4AccessToken.isEmpty {
-                    Button("Open Account") { showAccount = true }
-                } else {
-                    Button("Authorize") { authManager.authorizeV4WriteAccess() }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                if TMDBConfig.v4AccessToken.isEmpty {
-                    Text("Creating and editing lists needs your TMDB access token (v4). Add it under API Configuration in Account.")
-                } else {
-                    Text("Allow Recast to create and edit your TMDB lists. You'll approve it on TMDB.")
-                }
-            }
+            .listAccessAlert(isPresented: $showListAccessInfo)
             .authErrorAlert()
             // Re-runs when the signed-in account changes (the user loads shortly after launch)
             .task(id: authManager.currentUser?.id) {
