@@ -7,6 +7,7 @@ struct SeasonDetailView: View {
     private var settings = SettingsStore.shared
     
     @State private var viewModel = SeasonDetailViewModel()
+    @State private var isOverviewExpanded = false
     
     var body: some View {
         ScrollView {
@@ -24,25 +25,43 @@ struct SeasonDetailView: View {
                         .shadow(radius: 4)
                         
                         VStack(alignment: .leading, spacing: 8) {
+                            Text(seriesTitle)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                             Text(season.name)
                                 .font(.title2.bold())
-                            
-                            if let airDate = DateUtils.formattedDate(season.airDate) {
-                                Text(airDate)
+
+                            let episodeCount = season.episodes?.count ?? 0
+                            let details = [DateUtils.formattedDate(season.airDate),
+                                           episodeCount > 0 ? (episodeCount == 1 ? "1 episode" : "\(episodeCount) episodes") : nil]
+                                .compactMap { $0 }
+                            if !details.isEmpty {
+                                Text(details.joined(separator: " · "))
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
-                            }
-                            
-                            if let overview = season.overview, !overview.isEmpty {
-                                Text(overview)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(4)
-                                    .redacted(reason: settings.spoilers.hideSummaries ? .placeholder : [])
                             }
                         }
                     }
                     .padding(.horizontal)
+
+                    if let overview = season.overview, !overview.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            SpoilerText(text: overview, isHidden: settings.spoilers.hideSummaries, label: "Season summary")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(isOverviewExpanded ? nil : 4)
+                            if !settings.spoilers.hideSummaries && overview.count > 220 {
+                                Button(isOverviewExpanded ? "Less" : "More") {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        isOverviewExpanded.toggle()
+                                    }
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                            }
+                        }
+                        .padding(.horizontal)
+                    }
                     
                     Divider()
                         .padding(.horizontal)
@@ -51,7 +70,12 @@ struct SeasonDetailView: View {
                     LazyVStack(spacing: 16) {
                         if let episodes = season.episodes {
                             ForEach(episodes) { episode in
-                                EpisodeRowView(episode: episode, settings: settings.spoilers)
+                                NavigationLink(destination: EpisodeDetailView(episode: episode, seasonNumber: seasonNumber,
+                                                                              seriesID: seriesId, seriesTitle: seriesTitle)) {
+                                    EpisodeRowView(episode: episode, settings: settings.spoilers)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                     }
@@ -68,7 +92,7 @@ struct SeasonDetailView: View {
             }
             .padding(.vertical)
         }
-        .navigationTitle(seriesTitle)
+        .navigationTitle(viewModel.season?.name ?? "Season \(seasonNumber)")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await viewModel.load(seriesId: seriesId, seasonNumber: seasonNumber)
@@ -127,6 +151,10 @@ struct EpisodeRowView: View {
                 }
                 
                 Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
             
             if !episode.overview.isEmpty {
