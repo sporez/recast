@@ -105,6 +105,7 @@ struct TVDetailView: View {
                                                 .accessibilityLabel("\(season.name), \(season.episodeCount ?? 0) episodes")
                                             }
                                             .buttonStyle(.plain)
+                                            .accessibilityIdentifier("season.card")
                                         }
                                     }
                                 }

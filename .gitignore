@@ -57,3 +57,6 @@ build.log
 tmp/
 *.tmp
 *.bak
+
+# Local audit and plan artifacts (screenshots, logs, result bundles)
+.artifacts/

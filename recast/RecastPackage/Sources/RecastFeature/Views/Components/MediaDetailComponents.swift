@@ -45,12 +45,14 @@ struct MediaListMenu: View {
                     .foregroundStyle(.white)
             }
             .accessibilityLabel(account.isInAnyList ? "Saved to your lists" : "Add to a list")
+            .accessibilityIdentifier("detail.save")
         } else {
             Button(action: onLoginRequired) {
                 Image(systemName: "plus.circle")
                     .foregroundStyle(.white)
             }
             .accessibilityLabel("Sign in to add to lists")
+            .accessibilityIdentifier("detail.save")
         }
     }
 }
@@ -248,6 +250,7 @@ struct ExternalLinksMenu: View {
                 .foregroundStyle(.white)
         }
         .accessibilityLabel("More")
+        .accessibilityIdentifier("detail.more")
     }
 
     @ViewBuilder

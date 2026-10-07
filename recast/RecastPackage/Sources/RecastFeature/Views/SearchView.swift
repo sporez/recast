@@ -65,6 +65,7 @@ struct SearchView: View {
                                         id: movie.id,
                                         showRating: true
                                     )
+                                    .accessibilityIdentifier("search.result")
                                 case .tv(let show):
                                     PosterCard(
                                         title: show.name,
@@ -76,6 +77,7 @@ struct SearchView: View {
                                         id: show.id,
                                         showRating: true
                                     )
+                                    .accessibilityIdentifier("search.result")
                                 }
                             }
                         }

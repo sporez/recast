@@ -65,6 +65,7 @@ struct CastRowView: View {
                             .accessibilityLabel(accessibilityLabel(for: member))
                         }
                         .buttonStyle(PlainButtonStyle())
+                        .accessibilityIdentifier("cast.member")
                     }
                 }
                 .padding(.horizontal)
