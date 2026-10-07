@@ -95,3 +95,16 @@ struct AccountListFeedTests {
         #expect(client.calls.first?.endpoint == .accountFavoriteTV(accountId: 1, sessionId: "s", oldestFirst: true))
     }
 }
+
+@Suite("Quick save")
+struct QuickSaveTests {
+    @Test("Poster menu saves only add, then clear cached lists")
+    func addOnly() async throws {
+        let client = StubTMDBClient { _, _ in JSON.ok }
+        let session = AccountSession(sessionId: "s", accountId: 1, v4AccountId: nil)
+        try await ListEditing.add(id: 5, type: .tv, to: .watchlist, session: session, client: client)
+        try await ListEditing.add(id: 5, type: .tv, to: .favorites, session: session, client: client)
+        #expect(client.calls("POST") == [.addToWatchlist(accountId: 1, sessionId: "s"), .markFavorite(accountId: 1, sessionId: "s")])
+        #expect(client.invalidations == 2)
+    }
+}

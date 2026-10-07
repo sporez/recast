@@ -61,6 +61,26 @@ enum ListEditing {
         case custom(listID: Int)
     }
 
+    /// Quick save from a poster's long-press menu. Add-only: adding something already saved
+    /// is harmless, so the menu doesn't need to look up the title's state first.
+    static func add(id: Int, type: MediaType, to target: Target, session: AccountSession,
+                    client: any TMDBClient) async throws {
+        guard let accountId = session.accountId else { throw TMDBError.invalidResponse }
+        switch target {
+        case .watchlist:
+            let _: StatusResponse = try await client.post(
+                endpoint: .addToWatchlist(accountId: accountId, sessionId: session.sessionId),
+                body: WatchlistRequest(mediaType: type.rawValue, mediaId: id, watchlist: true))
+        case .favorites:
+            let _: StatusResponse = try await client.post(
+                endpoint: .markFavorite(accountId: accountId, sessionId: session.sessionId),
+                body: FavoriteRequest(mediaType: type.rawValue, mediaId: id, favorite: true))
+        case .custom:
+            return
+        }
+        await client.invalidateUserCache()
+    }
+
     static func remove(_ item: TMDBListItem, from target: Target, session: AccountSession,
                        client: any TMDBClient) async throws {
         let mediaType = item.mediaTypeOrDefault

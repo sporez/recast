@@ -11,11 +11,25 @@ struct TitleContextMenu: ViewModifier {
 
     @State private var showAddToList = false
     @State private var showLoginSheet = false
+    @State private var savedCount = 0
+    @State private var saveError: String?
 
     func body(content: Content) -> some View {
         if type == .movie || type == .tv {
             content
                 .contextMenu {
+                    Button {
+                        quickSave(to: .watchlist, name: "Watchlist")
+                    } label: {
+                        Label("Add to Watchlist", systemImage: "bookmark")
+                    }
+
+                    Button {
+                        quickSave(to: .favorites, name: "Favorites")
+                    } label: {
+                        Label("Add to Favorites", systemImage: "heart")
+                    }
+
                     Button {
                         if AuthManager.shared.isAuthenticated {
                             showAddToList = true
@@ -23,7 +37,7 @@ struct TitleContextMenu: ViewModifier {
                             showLoginSheet = true
                         }
                     } label: {
-                        Label("Add to List", systemImage: "text.badge.plus")
+                        Label("Add to List…", systemImage: "text.badge.plus")
                     }
 
                     ShareLink(item: TMDBConfig.webURL(for: type, id: id)) {
@@ -43,8 +57,35 @@ struct TitleContextMenu: ViewModifier {
                 .sheet(isPresented: $showLoginSheet) {
                     AccountView()
                 }
+                .sensoryFeedback(.success, trigger: savedCount)
+                .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(saveError ?? "")
+                }
         } else {
             content
+        }
+    }
+}
+
+extension TitleContextMenu {
+    private func quickSave(to target: ListEditing.Target, name: String) {
+        guard AuthManager.shared.isAuthenticated, let session = AccountSession.current else {
+            showLoginSheet = true
+            return
+        }
+        let id = self.id
+        let type = self.type
+        let title = self.title
+        Task {
+            do {
+                try await ListEditing.add(id: id, type: type, to: target, session: session, client: TMDBService.shared)
+                savedCount += 1
+                AccessibilityNotification.Announcement("Added \(title) to \(name)").post()
+            } catch {
+                saveError = "Couldn't add \(title) to \(name). \(error.localizedDescription)"
+            }
         }
     }
 }
