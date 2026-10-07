@@ -10,14 +10,10 @@ enum ListsNavigationDestination: Hashable {
 struct ListsView: View {
     @State private var viewModel = ListsViewModel()
     private var authManager = AuthManager.shared
-    @AppStorage("isCompactMode") private var isCompactMode = false
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                Color(uiColor: .systemBackground)
-                    .ignoresSafeArea()
-
+            Group {
                 if !authManager.isAuthenticated {
                     ContentUnavailableView {
                         Label("Log in to see your lists", systemImage: "person.crop.circle.badge.plus")
@@ -40,57 +36,15 @@ struct ListsView: View {
                         }
                         .buttonStyle(.borderedProminent)
                     }
+                } else if viewModel.allLists.isEmpty {
+                    if viewModel.isLoading {
+                        ProgressView()
+                    } else {
+                        ContentUnavailableView("No Lists", systemImage: "tray",
+                                               description: Text("Titles you save to your watchlist, favorites or lists appear here."))
+                    }
                 } else {
-                    ScrollView {
-                        VStack(spacing: isCompactMode ? 16 : 24) {
-                            if let error = viewModel.error {
-                                RefreshErrorBanner(message: error) {
-                                    Task { await viewModel.load(forceRefresh: true) }
-                                }
-                                .padding(.horizontal)
-                            }
-
-                            ForEach(viewModel.allLists) { section in
-                                Group {
-                                    switch section.type {
-                                    case .favorites:
-                                        SimpleMediaSection(
-                                            title: section.type.title,
-                                            items: section.items,
-                                            isCompact: isCompactMode,
-                                            destination: ListsNavigationDestination.favorites
-                                        )
-                                    case .watchlist:
-                                        SimpleMediaSection(
-                                            title: section.type.title,
-                                            items: section.items,
-                                            isCompact: isCompactMode,
-                                            destination: ListsNavigationDestination.watchlist
-                                        )
-                                    case .custom(let list):
-                                        SimpleMediaSection(
-                                            title: section.type.title,
-                                            items: section.items,
-                                            isCompact: isCompactMode,
-                                            destination: ListsNavigationDestination.customList(id: list.id, title: list.name)
-                                        )
-                                    }
-                                }
-                            }
-
-                            if viewModel.isLoading && viewModel.allLists.isEmpty {
-                                ProgressView()
-                                    .padding(.top, 40)
-                            } else if !viewModel.isLoading && viewModel.allLists.isEmpty {
-                                ContentUnavailableView("No Items", systemImage: "tray", description: Text("Items you favorite or add to lists will appear here."))
-                                    .padding(.top, 40)
-                            }
-                        }
-                        .padding(.vertical)
-                    }
-                    .refreshable {
-                        await viewModel.load(forceRefresh: true)
-                    }
+                    lists
                 }
             }
             .navigationTitle("Lists")
@@ -99,7 +53,6 @@ struct ListsView: View {
             .task(id: authManager.currentUser?.id) {
                 await viewModel.load()
             }
-            // Handle Media Items (Movies/TV/People)
             .mediaDestinations()
             // Handle Lists (Favorites/Watchlist/Custom)
             .navigationDestination(for: ListsNavigationDestination.self) { destination in
@@ -114,41 +67,125 @@ struct ListsView: View {
             }
         }
     }
-}
 
-struct SimpleMediaSection<D: Hashable>: View {
-    let title: String
-    let items: [TMDBListItem]
-    let isCompact: Bool
-    let destination: D
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: isCompact ? 6 : 12) {
-            NavigationLink(value: destination) {
-                SectionHeader(title: title, isCompact: isCompact)
-            }
-            .buttonStyle(PlainButtonStyle())
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: isCompact ? 10 : 16) {
-                    ForEach(items, id: \.listKey) { item in
-                        let isMovie = item.mediaTypeOrDefault == "movie"
-                        PosterCard(
-                            title: item.titleOrName,
-                            subtitle: isMovie ? DateUtils.cardDate(item.releaseDate) : nil,
-                            posterPath: item.posterPath,
-                            voteAverage: item.voteAverage ?? 0,
-                            type: isMovie ? .movie : .tv,
-                            id: item.id,
-                            fixedWidth: isCompact ? 85 : 140,
-                            showRating: false,
-                            showMediaType: true,
-                            isCompact: isCompact
-                        )
+    private var lists: some View {
+        let pinned = viewModel.allLists.filter { !$0.type.isCustom }
+        let custom = viewModel.allLists.filter { $0.type.isCustom }
+        return List {
+            if let error = viewModel.error {
+                Section {
+                    RefreshErrorBanner(message: error) {
+                        Task { await viewModel.load(forceRefresh: true) }
                     }
                 }
-                .padding(.horizontal)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+
+            Section {
+                ForEach(pinned) { section in
+                    ListRow(section: section)
+                }
+            }
+
+            if !custom.isEmpty {
+                Section("My Lists") {
+                    ForEach(custom) { section in
+                        ListRow(section: section)
+                    }
+                }
             }
         }
+        .listStyle(.insetGrouped)
+        .refreshable {
+            await viewModel.load(forceRefresh: true)
+        }
+    }
+}
+
+/// One list: a fan of its first posters, its name, how many items and when it changed.
+private struct ListRow: View {
+    let section: ListSection
+
+    private var destination: ListsNavigationDestination {
+        switch section.type {
+        case .favorites: .favorites
+        case .watchlist: .watchlist
+        case .custom(let list): .customList(id: list.id, title: list.name)
+        }
+    }
+
+    private var summary: String {
+        let count = MediaFormat.itemCount(section.count)
+        guard let updated = section.updatedText() else { return count }
+        return "\(count) · updated \(updated)"
+    }
+
+    var body: some View {
+        NavigationLink(value: destination) {
+            HStack(spacing: 14) {
+                PosterFan(paths: section.posterPaths, systemImage: icon)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(section.type.title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    if section.count == 0 {
+                        Text("Add titles with the bookmark on any title page.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(summary)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(section.type.title), \(section.count == 0 ? "empty" : summary)")
+        }
+    }
+
+    private var icon: String {
+        switch section.type {
+        case .watchlist: "bookmark.fill"
+        case .favorites: "heart.fill"
+        case .custom: "list.bullet"
+        }
+    }
+}
+
+/// Up to three posters fanned out, or an icon for an empty list.
+private struct PosterFan: View {
+    let paths: [String]
+    let systemImage: String
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            if paths.isEmpty {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(.quaternary)
+                    .frame(width: 40, height: 60)
+                    .overlay {
+                        Image(systemName: systemImage)
+                            .foregroundStyle(.secondary)
+                    }
+            } else {
+                ForEach(Array(paths.enumerated().reversed()), id: \.offset) { index, path in
+                    CachedAsyncImage(url: TMDBConfig.imageURL(path: path, size: .w154)) { image in
+                        image.resizable().aspectRatio(contentMode: .fill)
+                    } placeholder: {
+                        Rectangle().fill(.quaternary)
+                    }
+                    .frame(width: 40, height: 60)
+                    .background(.quaternary)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .shadow(color: .black.opacity(0.25), radius: 2, x: 1, y: 1)
+                    .offset(x: CGFloat(index) * 12)
+                }
+            }
+        }
+        .frame(width: 64, height: 60, alignment: .leading)
+        .accessibilityHidden(true)
     }
 }
