@@ -191,7 +191,7 @@ public final class AuthManager: NSObject {
 
     private func createV4RequestToken() async throws -> String {
         guard !TMDBConfig.v4AccessToken.isEmpty else {
-            throw AuthError.apiError("Please enter your v4 Read Access Token in Settings first")
+            throw AuthError.apiError("Enter your TMDB access token (v4) under API Configuration in Account first")
         }
 
         let (data, response) = try await send(path: "/4/auth/request_token", method: "POST",

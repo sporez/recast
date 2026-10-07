@@ -191,12 +191,12 @@ enum TMDBError: Error, LocalizedError, Equatable {
         case .invalidURL: return "Invalid URL"
         case .invalidResponse: return "Invalid response from server"
         case .decodingError: return "TMDB sent data the app couldn't read."
-        case .missingApiKey: return "Please enter your TMDB API Key in Settings"
+        case .missingApiKey: return "Enter your TMDB API key in Account (the person icon on Discover)."
         case .v4TokenExpired: return "Your list access has expired. Please re-authorize."
         case .rateLimited: return "TMDB is limiting requests right now. Please try again in a moment."
         case .http(let status, let message):
             switch status {
-            case 401: return "TMDB rejected your credentials. Check your API key and access token in Settings."
+            case 401: return "TMDB didn't accept your API key. Check your API key and access token in Account (the person icon on Discover)."
             case 404: return message ?? "That item couldn't be found on TMDB."
             case 500...: return "TMDB is having problems right now. Please try again later."
             default: return message ?? "TMDB request failed (HTTP \(status))."

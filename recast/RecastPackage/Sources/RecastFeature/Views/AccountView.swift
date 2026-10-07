@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct AccountView: View {
+    /// Opened because TMDB rejected the saved key
+    let showsRejectedKeyNotice: Bool
     private var authManager = AuthManager.shared
     @State private var customLists: [TMDBList] = []
     @State private var isLoadingLists = false
@@ -11,9 +13,21 @@ struct AccountView: View {
     @State private var v4Token: String = TMDBConfig.v4AccessToken
     @Environment(\.dismiss) private var dismiss
 
+    init(showsRejectedKeyNotice: Bool = false) {
+        self.showsRejectedKeyNotice = showsRejectedKeyNotice
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                if showsRejectedKeyNotice && !apiKey.isEmpty {
+                    Section {
+                        Label("TMDB didn't accept this API key. Check it under API Configuration below.",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                }
+
                 if apiKey.isEmpty {
                     // Onboarding / Setup Section
                     Section {

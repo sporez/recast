@@ -53,6 +53,8 @@ final class DiscoverViewModel {
     private(set) var isLoading = false
     /// Set when sections failed to load; existing content stays visible when possible
     private(set) var errorMessage: String?
+    /// The last load failed because TMDB rejected (or is missing) the API key
+    private(set) var credentialProblem = false
 
     struct DiscoverSection: Identifiable, Sendable {
         let id: String
@@ -181,6 +183,7 @@ final class DiscoverViewModel {
         }
 
         sections = sortedSections
+        credentialProblem = (failedCount > 0 || loadedCount == 0) && firstError?.isCredentialProblem == true
         if failedCount > 0 || (loadedCount == 0 && firstError != nil) {
             errorMessage = sortedSections.isEmpty
                 ? (firstError?.localizedDescription ?? "Couldn't load Discover.")

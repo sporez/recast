@@ -6,6 +6,8 @@ struct DiscoverView: View {
     private var settings = SettingsStore.shared
     @State private var showingSettings = false
     @State private var showingAccount = false
+    /// The Account sheet opens by itself only once per launch when the key is rejected
+    @State private var didPromptForKey = false
     @AppStorage("isCompactMode") private var isCompactMode = false
     
     var body: some View {
@@ -25,10 +27,21 @@ struct DiscoverView: View {
                         } description: {
                             Text(error)
                         } actions: {
-                            Button("Try Again") {
-                                Task { await viewModel.loadData(bypassCache: true) }
+                            if viewModel.credentialProblem {
+                                Button("Check API Key") {
+                                    showingAccount = true
+                                }
+                                .buttonStyle(.borderedProminent)
+                                Button("Try Again") {
+                                    Task { await viewModel.loadData(bypassCache: true) }
+                                }
+                                .buttonStyle(.bordered)
+                            } else {
+                                Button("Try Again") {
+                                    Task { await viewModel.loadData(bypassCache: true) }
+                                }
+                                .buttonStyle(.borderedProminent)
                             }
-                            .buttonStyle(.borderedProminent)
                         }
                     } else {
                         ContentUnavailableView {
@@ -130,7 +143,7 @@ struct DiscoverView: View {
                 SettingsView()
             }
             .sheet(isPresented: $showingAccount) {
-                AccountView()
+                AccountView(showsRejectedKeyNotice: viewModel.credentialProblem)
             }
         }
         .task {
@@ -145,6 +158,12 @@ struct DiscoverView: View {
                 Task {
                     await viewModel.loadData(bypassCache: true)
                 }
+            }
+        }
+        .onChange(of: viewModel.credentialProblem) { _, isRejected in
+            if isRejected && !didPromptForKey {
+                didPromptForKey = true
+                showingAccount = true
             }
         }
         .onChange(of: settings.discover) {

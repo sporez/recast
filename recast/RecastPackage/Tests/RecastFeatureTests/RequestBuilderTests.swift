@@ -65,7 +65,7 @@ struct RequestBuilderTests {
     }
 
     @Test func httpErrorsHaveUserFacingMessages() {
-        #expect(TMDBError.http(status: 401, message: "Invalid API key").errorDescription?.contains("Settings") == true)
+        #expect(TMDBError.http(status: 401, message: "Invalid API key").errorDescription?.contains("Account") == true)
         #expect(TMDBError.http(status: 503, message: nil).errorDescription?.contains("try again") == true)
         #expect(TMDBError.http(status: 422, message: "Bad field").errorDescription == "Bad field")
     }

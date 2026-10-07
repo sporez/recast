@@ -19,6 +19,16 @@ extension TMDBClient {
 extension TMDBService: TMDBClient {}
 
 extension Error {
+    /// True when TMDB rejected the API key or none is set, so the fix is in Account.
+    var isCredentialProblem: Bool {
+        switch self as? TMDBError {
+        case .missingApiKey, .http(status: 401, message: _):
+            return true
+        default:
+            return false
+        }
+    }
+
     /// True for task cancellation and cancelled URL loads, which shouldn't be shown to the user.
     var isCancellation: Bool {
         if self is CancellationError { return true }

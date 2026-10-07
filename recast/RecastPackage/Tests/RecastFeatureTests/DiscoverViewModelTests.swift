@@ -32,6 +32,45 @@ struct DiscoverViewModelTests {
         #expect(!viewModel.isLoading)
     }
 
+    @Test("A rejected key is flagged so Discover can send the user to fix it")
+    func rejectedKeyIsFlagged() async {
+        let settings = settings(enabled: ["trending-movies"])
+        let client = StubTMDBClient { _, _ in throw TMDBError.http(status: 401, message: nil) }
+        let viewModel = DiscoverViewModel(client: client, loadSettings: { settings }, sessionProvider: { nil })
+
+        await viewModel.loadData()
+
+        #expect(viewModel.credentialProblem)
+    }
+
+    @Test func missingKeyIsFlagged() async {
+        let settings = settings(enabled: ["trending-movies"])
+        let client = StubTMDBClient { _, _ in throw TMDBError.missingApiKey }
+        let viewModel = DiscoverViewModel(client: client, loadSettings: { settings }, sessionProvider: { nil })
+
+        await viewModel.loadData()
+
+        #expect(viewModel.credentialProblem)
+    }
+
+    @Test("Other failures, and a later success, don't flag the key")
+    func otherFailuresAreNotCredentialProblems() async {
+        let fail = Mutex(true)
+        let settings = settings(enabled: ["trending-movies"])
+        let client = StubTMDBClient { _, _ in
+            if fail.withLock({ $0 }) { throw TMDBError.http(status: 500, message: nil) }
+            return JSON.page([JSON.movie(1)])
+        }
+        let viewModel = DiscoverViewModel(client: client, loadSettings: { settings }, sessionProvider: { nil })
+
+        await viewModel.loadData()
+        #expect(!viewModel.credentialProblem)
+
+        fail.withLock { $0 = false }
+        await viewModel.loadData(bypassCache: true)
+        #expect(!viewModel.credentialProblem)
+    }
+
     @Test func failedRefreshKeepsPreviousSection() async {
         let fail = Mutex(false)
         let settings = settings(enabled: ["trending-movies", "popular-movies"])
