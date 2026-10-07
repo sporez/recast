@@ -24,4 +24,9 @@ enum MediaFormat {
         guard let count, count > 0 else { return nil }
         return count == 1 ? "1 ep" : "\(count) eps"
     }
+
+    /// "0 items", "1 item", "2 items".
+    static func itemCount(_ count: Int) -> String {
+        count == 1 ? "1 item" : "\(count) items"
+    }
 }

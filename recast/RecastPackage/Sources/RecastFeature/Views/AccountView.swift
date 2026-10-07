@@ -99,7 +99,7 @@ struct AccountView: View {
                                                 .foregroundStyle(.blue)
                                             VStack(alignment: .leading) {
                                                 Text(list.name)
-                                                Text("\(list.itemCount) items")
+                                                Text(MediaFormat.itemCount(list.itemCount))
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                             }

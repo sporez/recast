@@ -399,7 +399,7 @@ struct CustomListRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(list.name)
                     .foregroundStyle(isEnabled ? .primary : .secondary)
-                Text("\(list.itemCount) items")
+                Text(MediaFormat.itemCount(list.itemCount))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

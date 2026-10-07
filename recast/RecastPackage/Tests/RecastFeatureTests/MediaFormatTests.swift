@@ -23,4 +23,10 @@ struct MediaFormatTests {
         #expect(MediaFormat.episodeCount(1) == "1 ep")
         #expect(MediaFormat.episodeCount(24) == "24 eps")
     }
+
+    @Test func itemCount() {
+        #expect(MediaFormat.itemCount(0) == "0 items")
+        #expect(MediaFormat.itemCount(1) == "1 item")
+        #expect(MediaFormat.itemCount(2) == "2 items")
+    }
 }
