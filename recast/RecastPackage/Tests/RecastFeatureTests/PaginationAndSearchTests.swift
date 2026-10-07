@@ -119,6 +119,42 @@ struct SearchViewModelTests {
         #expect(!viewModel.isAwaitingResults)
     }
 
+    @Test("Each scope uses its own TMDB search", arguments: [
+        (SearchScope.all, TMDBEndpoint.search("dune")),
+        (SearchScope.movies, TMDBEndpoint.searchMovies("dune")),
+        (SearchScope.tv, TMDBEndpoint.searchTV("dune")),
+        (SearchScope.people, TMDBEndpoint.searchPeople("dune")),
+    ])
+    func scopeEndpoint(scope: SearchScope, endpoint: TMDBEndpoint) async {
+        let client = StubTMDBClient { _, _ in JSON.page([]) }
+        let viewModel = SearchViewModel(client: client, debounce: .zero)
+        viewModel.scope = scope
+        viewModel.query = "dune"
+        await viewModel.searchCurrentQuery()
+        #expect(client.calls.map(\.endpoint) == [endpoint])
+    }
+
+    @Test("Changing scope keeps the query and replaces the results")
+    func changingScopeReplacesResults() async {
+        let client = StubTMDBClient { _, endpoint in
+            switch splitPage(endpoint).0 {
+            case .searchPeople: JSON.page([#"{"id": 3, "name": "Florence Pugh"}"#])
+            default: JSON.page([#"{"media_type": "movie", "id": 1, "title": "Midsommar"}"#])
+            }
+        }
+        let viewModel = SearchViewModel(client: client, debounce: .zero)
+        viewModel.query = "pugh"
+        await viewModel.searchCurrentQuery()
+        #expect(viewModel.results.items.map(\.id) == ["m-1"])
+
+        viewModel.scope = .people
+        #expect(viewModel.isAwaitingResults)
+        await viewModel.searchCurrentQuery()
+        #expect(viewModel.activeQuery == "pugh")
+        #expect(viewModel.activeScope == .people)
+        #expect(viewModel.results.items.map(\.id) == ["p-3"])
+    }
+
     @Test func clearingQueryClearsResults() async {
         let viewModel = SearchViewModel(client: makeClient(), debounce: .zero)
         viewModel.query = "dune"

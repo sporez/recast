@@ -1,12 +1,31 @@
 import Foundation
 import Observation
 
+/// Which kinds of result a search covers.
+enum SearchScope: String, CaseIterable, Identifiable, Sendable {
+    case all, movies, tv, people
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .movies: "Movies"
+        case .tv: "TV"
+        case .people: "People"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class SearchViewModel {
     var query = ""
+    var scope: SearchScope = .all
     /// The query whose results are currently shown
     private(set) var activeQuery = ""
+    /// The scope of the results currently shown
+    private(set) var activeScope: SearchScope = .all
     let results: PagedResults<SearchItem>
     private(set) var suggestedCollections: [DiscoveryCollection] = []
 
@@ -28,37 +47,64 @@ final class SearchViewModel {
 
     /// True while typing, before the debounced search for the new query starts.
     var isAwaitingResults: Bool {
-        trimmedQuery != activeQuery || results.isLoading
+        trimmedQuery != activeQuery || scope != activeScope || results.isLoading
     }
 
-    /// Runs the search for the current query after a short debounce. Call from
-    /// `.task(id: query)` so typing cancels the previous search automatically.
+    /// Runs the search for the current query and scope after a short debounce. Call from
+    /// `.task(id:)` keyed on both so typing cancels the previous search automatically.
     func searchCurrentQuery() async {
         let query = trimmedQuery
+        let scope = self.scope
         guard !query.isEmpty else {
             activeQuery = ""
             results.reset()
             return
         }
         // Returning to the tab re-runs the task; keep what's already loaded. An in-flight
-        // load for the same query is restarted, since this task replaced (and cancelled) it.
-        if query == activeQuery && results.hasLoaded {
+        // load for the same search is restarted, since this task replaced (and cancelled) it.
+        if query == activeQuery && scope == activeScope && results.hasLoaded {
             return
         }
 
-        do {
-            try await Task.sleep(for: debounce)
-        } catch {
-            return
+        // Switching scope for the same query searches straight away; typing waits a moment
+        if query != activeQuery {
+            do {
+                try await Task.sleep(for: debounce)
+            } catch {
+                return
+            }
         }
 
         activeQuery = query
+        activeScope = scope
         let client = self.client
         results.reset { page in
-            let response: TMDBResponse<SearchResult> = try await client.fetch(.search(query).page(page))
-            return .init(items: response.results.compactMap(SearchItem.init), totalPages: response.totalPages)
+            try await Self.fetchPage(page, query: query, scope: scope, client: client)
         }
         await results.loadNextPage()
+    }
+
+    /// One page of results for a query in a scope. "All" uses multi-search; the others use
+    /// TMDB's movie, TV and person searches.
+    static func fetchPage(_ page: Int, query: String, scope: SearchScope,
+                          client: any TMDBClient) async throws -> PagedResults<SearchItem>.Page {
+        switch scope {
+        case .all:
+            let response: TMDBResponse<SearchResult> = try await client.fetch(.search(query).page(page))
+            return .init(items: response.results.compactMap(SearchItem.init), totalPages: response.totalPages)
+        case .movies:
+            let response: TMDBResponse<Movie> = try await client.fetch(.searchMovies(query).page(page))
+            return .init(items: response.results.filter { !$0.title.isEmpty }.map(SearchItem.movie),
+                         totalPages: response.totalPages)
+        case .tv:
+            let response: TMDBResponse<TVShow> = try await client.fetch(.searchTV(query).page(page))
+            return .init(items: response.results.filter { !$0.name.isEmpty }.map(SearchItem.tv),
+                         totalPages: response.totalPages)
+        case .people:
+            let response: TMDBResponse<PersonSearchResult> = try await client.fetch(.searchPeople(query).page(page))
+            return .init(items: response.results.filter { !$0.name.isEmpty }.map(SearchItem.person),
+                         totalPages: response.totalPages)
+        }
     }
 
     struct SuggestionOption {

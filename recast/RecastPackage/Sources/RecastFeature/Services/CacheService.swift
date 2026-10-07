@@ -56,7 +56,7 @@ struct CacheConfiguration: Codable, Sendable {
             return detailsTTL
         case .personCombinedCredits:
             return detailsTTL
-        case .search:
+        case .search, .searchMovies, .searchTV, .searchPeople:
             return searchTTL
         case .configuration:
             return 259200 // 3 days

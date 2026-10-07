@@ -18,6 +18,9 @@ enum TMDBEndpoint: Hashable, Sendable {
     case tvDetails(Int)
     case tvSeasonDetails(Int, Int) // seriesId, seasonNumber
     case search(String)
+    case searchMovies(String)
+    case searchTV(String)
+    case searchPeople(String)
     case movieCredits(Int)
     case tvCredits(Int)
     case tvAggregateCredits(Int)
@@ -80,6 +83,9 @@ enum TMDBEndpoint: Hashable, Sendable {
         case .tvDetails(let id): return "/tv/\(id)"
         case .tvSeasonDetails(let id, let season): return "/tv/\(id)/season/\(season)"
         case .search: return "/search/multi"
+        case .searchMovies: return "/search/movie"
+        case .searchTV: return "/search/tv"
+        case .searchPeople: return "/search/person"
         case .movieCredits(let id): return "/movie/\(id)/credits"
         case .tvCredits(let id): return "/tv/\(id)/credits"
         case .tvAggregateCredits(let id): return "/tv/\(id)/aggregate_credits"
@@ -128,7 +134,7 @@ enum TMDBEndpoint: Hashable, Sendable {
         switch self {
         case .paged(let base, let page):
             return base.queryItems.filter { $0.name != "page" } + [URLQueryItem(name: "page", value: "\(page)")]
-        case .search(let query):
+        case .search(let query), .searchMovies(let query), .searchTV(let query), .searchPeople(let query):
             return [URLQueryItem(name: "query", value: query)]
         case .discoverMovies(let releaseDateGte, let releaseDateLte, let sortBy, let voteCountGte, let popularityGte):
             var items: [URLQueryItem] = []

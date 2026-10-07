@@ -104,11 +104,16 @@ struct SearchView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Search movies & TV shows"
             )
+            .searchScopes($viewModel.scope, activation: .onTextEntry) {
+                ForEach(SearchScope.allCases) { scope in
+                    Text(scope.title).tag(scope)
+                }
+            }
             .searchFocused($isSearchFieldFocused)
             .onChange(of: searchActivationToken) {
                 isSearchFieldFocused = true
             }
-            .task(id: viewModel.query) {
+            .task(id: "\(viewModel.scope.rawValue)|\(viewModel.query)") {
                 await viewModel.searchCurrentQuery()
             }
             .task {
