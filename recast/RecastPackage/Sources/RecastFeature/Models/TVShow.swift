@@ -21,7 +21,14 @@ struct TVShow: MediaItem, Codable, Identifiable, Sendable {
     let status: String?
     let tagline: String?
     let homepage: String?
-    var imdbId: String? // To be populated from external_ids call
+    let createdBy: [Creator]?
+    let networks: [Network]?
+    let lastAirDate: String?
+    let nextEpisodeToAir: EpisodeSummary?
+    let lastEpisodeToAir: EpisodeSummary?
+    let episodeRunTime: [Int]?
+    let inProduction: Bool?
+    var imdbId: String? // Filled in from external_ids
     
     var titleOrName: String { name }
     var releaseDateOrFirstAirDate: String? { firstAirDate }
@@ -37,7 +44,13 @@ struct TVShow: MediaItem, Codable, Identifiable, Sendable {
         case genreIds = "genre_ids"
         case numberOfSeasons = "number_of_seasons"
         case numberOfEpisodes = "number_of_episodes"
-        case seasons, genres, status, tagline, homepage
+        case seasons, genres, status, tagline, homepage, networks
+        case createdBy = "created_by"
+        case lastAirDate = "last_air_date"
+        case nextEpisodeToAir = "next_episode_to_air"
+        case lastEpisodeToAir = "last_episode_to_air"
+        case episodeRunTime = "episode_run_time"
+        case inProduction = "in_production"
     }
 }
 
@@ -63,6 +76,13 @@ extension TVShow {
         status = try c.decodeIfPresent(String.self, forKey: .status)
         tagline = try c.decodeIfPresent(String.self, forKey: .tagline)
         homepage = try c.decodeIfPresent(String.self, forKey: .homepage)
+        createdBy = try c.decodeIfPresent(LossyArray<Creator>.self, forKey: .createdBy)?.elements
+        networks = try c.decodeIfPresent(LossyArray<Network>.self, forKey: .networks)?.elements
+        lastAirDate = try c.decodeIfPresent(String.self, forKey: .lastAirDate)
+        nextEpisodeToAir = try? c.decodeIfPresent(EpisodeSummary.self, forKey: .nextEpisodeToAir)
+        lastEpisodeToAir = try? c.decodeIfPresent(EpisodeSummary.self, forKey: .lastEpisodeToAir)
+        episodeRunTime = try c.decodeIfPresent([Int].self, forKey: .episodeRunTime)
+        inProduction = try c.decodeIfPresent(Bool.self, forKey: .inProduction)
         imdbId = nil
     }
 }
@@ -99,10 +119,98 @@ struct Season: Codable, Identifiable, Sendable {
     }
 }
 
+/// Someone credited with creating a show.
+struct Creator: Codable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+    let profilePath: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case profilePath = "profile_path"
+    }
+}
+
+/// The channel or service a show airs on.
+struct Network: Codable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+}
+
+/// The next or most recent episode of a show.
+struct EpisodeSummary: Codable, Sendable {
+    let id: Int
+    let name: String
+    let airDate: String?
+    let seasonNumber: Int
+    let episodeNumber: Int
+    let runtime: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, runtime
+        case airDate = "air_date"
+        case seasonNumber = "season_number"
+        case episodeNumber = "episode_number"
+    }
+}
+
 extension TVShow {
     /// Still making new episodes, so the newest season is the likely one to open.
     var isOngoing: Bool {
-        status == "Returning Series" || status == "In Production"
+        status == "Returning Series" || status == "In Production" || inProduction == true
+    }
+
+    /// "1994–2004" for an ended show, "2022–" while it's still going, "2019" for a single year.
+    var yearSpan: String? {
+        guard let start = DateUtils.formatYear(firstAirDate) else { return nil }
+        if isOngoing { return "\(start)–" }
+        guard let end = DateUtils.formatYear(lastAirDate), end != start else { return start }
+        return "\(start)–\(end)"
+    }
+
+    /// The main network, e.g. "NBC".
+    var mainNetwork: String? {
+        networks?.first?.name
+    }
+
+    /// Typical episode length, e.g. "22m".
+    var episodeLength: String? {
+        let typical = episodeRunTime?.first { $0 > 0 } ?? lastEpisodeToAir?.runtime
+        return MediaFormat.runtime(minutes: typical)
+    }
+}
+
+/// TV content ratings by country (e.g. "TV-14" in the US).
+struct ContentRatingsResponse: Codable, Sendable {
+    struct Rating: Codable, Sendable {
+        let country: String
+        let rating: String
+
+        enum CodingKeys: String, CodingKey {
+            case country = "iso_3166_1"
+            case rating
+        }
+    }
+
+    let results: [Rating]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        results = try c.decodeIfPresent(LossyArray<Rating>.self, forKey: .results)?.elements ?? []
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case results
+    }
+
+    /// The rating for a country, falling back to the US; nil when neither has one.
+    func rating(for region: String) -> String? {
+        for country in [region, "US"] {
+            if let rating = results.first(where: { $0.country == country && !$0.rating.isEmpty })?.rating {
+                return rating
+            }
+        }
+        return nil
     }
 }
 

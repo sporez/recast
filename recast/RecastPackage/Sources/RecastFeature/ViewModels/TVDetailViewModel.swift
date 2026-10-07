@@ -13,6 +13,8 @@ final class TVDetailViewModel {
     private(set) var recommendations: [TVShow] = []
     /// Providers for every region, from the same request
     private(set) var watchProviders: WatchProviderResponse?
+    /// Content rating for the device's region, e.g. "TV-14"
+    private(set) var contentRating: String?
     private(set) var isLoading = false
     private(set) var loadError: String?
     let account: MediaAccountModel
@@ -57,6 +59,7 @@ final class TVDetailViewModel {
             similar = bundle.similar?.results ?? []
             recommendations = bundle.recommendations?.results ?? []
             watchProviders = bundle.watchProviders
+            contentRating = bundle.contentRatings?.rating(for: WatchProvidersViewModel.currentRegion)
         } catch {
             if !error.isCancellation {
                 loadError = error.localizedDescription

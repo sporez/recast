@@ -50,9 +50,11 @@ struct TVDetailsBundle: Codable, Sendable {
     let similar: TMDBResponse<TVShow>?
     let watchProviders: WatchProviderResponse?
     let externalIds: ExternalIds?
+    let contentRatings: ContentRatingsResponse?
 
     enum CodingKeys: String, CodingKey {
         case videos, recommendations, similar
+        case contentRatings = "content_ratings"
         case credits = "aggregate_credits"
         case watchProviders = "watch/providers"
         case externalIds = "external_ids"
@@ -61,6 +63,7 @@ struct TVDetailsBundle: Codable, Sendable {
     init(from decoder: Decoder) throws {
         show = try TVShow(from: decoder)
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        contentRatings = try? c.decodeIfPresent(ContentRatingsResponse.self, forKey: .contentRatings)
         credits = try? c.decodeIfPresent(Credits.self, forKey: .credits)
         videos = try? c.decodeIfPresent(VideoResponse.self, forKey: .videos)
         recommendations = try? c.decodeIfPresent(TMDBResponse<TVShow>.self, forKey: .recommendations)
@@ -72,6 +75,7 @@ struct TVDetailsBundle: Codable, Sendable {
     func encode(to encoder: Encoder) throws {
         try show.encode(to: encoder)
         var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(contentRatings, forKey: .contentRatings)
         try c.encodeIfPresent(credits, forKey: .credits)
         try c.encodeIfPresent(videos, forKey: .videos)
         try c.encodeIfPresent(recommendations, forKey: .recommendations)
