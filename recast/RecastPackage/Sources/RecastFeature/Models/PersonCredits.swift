@@ -27,6 +27,16 @@ struct PersonCreditItem: Codable, Identifiable, Sendable, MediaItem {
     let firstAirDate: String?
     let mediaType: String?
     let character: String?
+    /// Crew credits only, e.g. "Director"
+    let job: String?
+    /// Crew credits only, e.g. "Directing"; cast credits count as Acting
+    let department: String?
+    let voteCount: Int
+    let popularity: Double
+    let genreIds: [Int]
+    /// TV credits: episodes this person appears in or worked on
+    let episodeCount: Int?
+    let creditId: String?
     
     // MediaItem Protocol Compliance
     var titleOrName: String { title ?? name ?? "Unknown" }
@@ -44,13 +54,17 @@ struct PersonCreditItem: Codable, Identifiable, Sendable, MediaItem {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, name, overview, character
+        case id, title, name, overview, character, job, department, popularity
         case posterPath = "poster_path"
         case backdropPath = "backdrop_path"
         case voteAverage = "vote_average"
+        case voteCount = "vote_count"
         case releaseDate = "release_date"
         case firstAirDate = "first_air_date"
         case mediaType = "media_type"
+        case genreIds = "genre_ids"
+        case episodeCount = "episode_count"
+        case creditId = "credit_id"
     }
 
     init(from decoder: Decoder) throws {
@@ -66,5 +80,12 @@ struct PersonCreditItem: Codable, Identifiable, Sendable, MediaItem {
         firstAirDate = try c.decodeIfPresent(String.self, forKey: .firstAirDate)
         mediaType = try c.decodeIfPresent(String.self, forKey: .mediaType)
         character = try c.decodeIfPresent(String.self, forKey: .character)
+        job = try c.decodeIfPresent(String.self, forKey: .job)
+        department = try c.decodeIfPresent(String.self, forKey: .department)
+        voteCount = try c.decodeIfPresent(Int.self, forKey: .voteCount) ?? 0
+        popularity = try c.decodeIfPresent(Double.self, forKey: .popularity) ?? 0
+        genreIds = try c.decodeIfPresent([Int].self, forKey: .genreIds) ?? []
+        episodeCount = try c.decodeIfPresent(Int.self, forKey: .episodeCount)
+        creditId = try c.decodeIfPresent(String.self, forKey: .creditId)
     }
 }

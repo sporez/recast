@@ -76,6 +76,24 @@ struct PersonCreditsTests {
         try JSONDecoder().decode(PersonCreditItem.self, from: Data(json.utf8))
     }
 
+    @Test("Cast and crew credits decode the fields used for ranking and grouping")
+    func creditFieldsDecode() throws {
+        let json = #"""
+        {"cast": [{"id": 1668, "name": "Friends", "media_type": "tv", "character": "Chandler Bing",
+                   "episode_count": 236, "vote_count": 9000, "popularity": 120.5, "genre_ids": [35], "credit_id": "c1"}],
+         "crew": [{"id": 9, "title": "A Film", "media_type": "movie", "job": "Producer", "department": "Production"}]}
+        """#
+        let credits = try JSONDecoder().decode(PersonCombinedCredits.self, from: Data(json.utf8))
+        let role = try #require(credits.cast.first)
+        #expect(role.episodeCount == 236)
+        #expect(role.voteCount == 9000)
+        #expect(role.genreIds == [35])
+        let job = try #require(credits.crew.first)
+        #expect(job.job == "Producer")
+        #expect(job.department == "Production")
+        #expect(job.voteCount == 0)
+    }
+
     @Test func knownForSortsNewestFirstAndCollapsesRepeatRoles() throws {
         let cast = try [
             credit(#"{"id": 1, "title": "Old", "media_type": "movie", "release_date": "1999-01-01"}"#),

@@ -14,6 +14,10 @@ final class PersonDetailViewModel {
     let id: Int
     private(set) var person: Person?
     private(set) var credits: [PersonCreditItem] = []
+    /// Acting credits
+    private(set) var castCredits: [PersonCreditItem] = []
+    /// Directing, writing, production and other crew credits
+    private(set) var crewCredits: [PersonCreditItem] = []
     private(set) var isLoading = false
     private(set) var error: String?
 
@@ -38,6 +42,8 @@ final class PersonDetailViewModel {
             let person = try await personResponse
             let creditsData = await creditsResponse
             self.person = person
+            self.castCredits = (creditsData?.cast ?? []).filter(\.isValid)
+            self.crewCredits = (creditsData?.crew ?? []).filter(\.isValid)
             self.credits = Self.knownFor(creditsData?.cast ?? [])
         } catch {
             if !error.isCancellation {
