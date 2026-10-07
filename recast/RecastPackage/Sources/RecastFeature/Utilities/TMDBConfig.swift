@@ -11,7 +11,7 @@ struct TMDBConfig {
     private static let credentialCache = Mutex<[String: String]>([:])
 
     static var apiKey: String {
-        get { credential(for: keyStorageKey) }
+        get { uiTestAPIKey ?? credential(for: keyStorageKey) }
         set { setCredential(newValue, for: keyStorageKey) }
     }
 
@@ -28,7 +28,7 @@ struct TMDBConfig {
         var value = keychain.read(service: key, account: keychainAccount) ?? ""
 
         // One-time move from UserDefaults, where earlier versions stored credentials
-        if value.isEmpty, let legacy = UserDefaults.standard.string(forKey: key), !legacy.isEmpty {
+        if value.isEmpty, let legacy = legacyCredential(for: key, in: .standard, domainName: Bundle.main.bundleIdentifier) {
             value = legacy
             if keychain.save(legacy, service: key, account: keychainAccount) {
                 UserDefaults.standard.removeObject(forKey: key)
@@ -40,6 +40,27 @@ struct TMDBConfig {
             credentialCache.withLock { $0[key] = value }
         }
         return value
+    }
+
+    /// A credential saved by an earlier version in UserDefaults, if any. Only the app's own
+    /// saved domain counts: a `-tmdb_api_key` launch argument would otherwise be copied into
+    /// the Keychain for good.
+    static func legacyCredential(for key: String, in defaults: UserDefaults, domainName: String?) -> String? {
+        guard let domainName,
+              let legacy = defaults.persistentDomain(forName: domainName)?[key] as? String,
+              !legacy.isEmpty else { return nil }
+        return legacy
+    }
+
+    /// UI tests pass `-uitest-api-key <value>` to skip setup. It is used for that launch only
+    /// and never saved.
+    private static var uiTestAPIKey: String? {
+        #if DEBUG
+        let value = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["uitest-api-key"] as? String
+        return value?.isEmpty == false ? value : nil
+        #else
+        return nil
+        #endif
     }
 
     private static func setCredential(_ value: String, for key: String) {

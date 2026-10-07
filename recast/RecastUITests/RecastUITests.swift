@@ -22,8 +22,8 @@ final class RecastUITests: XCTestCase {
     @MainActor
     func testRetappingSearchTabFocusesSearchField() throws {
         let app = XCUIApplication()
-        // A placeholder key skips the first-run setup sheet; network calls will just fail
-        app.launchArguments += ["-tmdb_api_key", "ui-test-placeholder"]
+        // A placeholder key skips the first-run setup sheet for this launch only (never saved); network calls just fail
+        app.launchArguments += ["-uitest-api-key", "ui-test-placeholder"]
         app.launch()
 
         let searchTab = app.tabBars.buttons["Search"]
