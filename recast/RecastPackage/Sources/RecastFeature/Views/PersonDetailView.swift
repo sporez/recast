@@ -4,6 +4,9 @@ struct PersonDetailView: View {
     let id: Int
     @State private var viewModel: PersonDetailViewModel
     private var settings = SettingsStore.shared
+    @State private var isBiographyExpanded = false
+    /// The name moves into the bar once the header has scrolled away
+    @State private var showsBarTitle = false
     
     init(id: Int) {
         self.id = id
@@ -59,12 +62,8 @@ struct PersonDetailView: View {
                             
                             if let department = person.knownForDepartment {
                                 Text(department)
-                                    .font(.caption)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 4)
-                                    .background(Color.blue.opacity(0.2))
-                                    .foregroundStyle(.blue)
-                                    .clipShape(Capsule())
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -79,6 +78,18 @@ struct PersonDetailView: View {
                                 .font(.body)
                                 .foregroundStyle(.secondary)
                                 .lineSpacing(4)
+                                .lineLimit(isBiographyExpanded ? nil : 4)
+                            // Roughly four lines; shorter biographies show in full without a button
+                            if biography.count > 280 {
+                                Button(isBiographyExpanded ? "Less" : "More") {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        isBiographyExpanded.toggle()
+                                    }
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.primary)
+                                .accessibilityHint(isBiographyExpanded ? "Shows less of the biography" : "Shows the full biography")
+                            }
                         }
                     }
                     
@@ -161,8 +172,26 @@ struct PersonDetailView: View {
             }
             .padding()
         }
+        // The title names this page in the back-button history; the visible copy only
+        // appears once the large name in the header has scrolled away
         .navigationTitle(viewModel.person?.name ?? "Person")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(viewModel.person?.name ?? "")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .opacity(showsBarTitle ? 1 : 0)
+                    .accessibilityHidden(!showsBarTitle)
+            }
+        }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > 170
+        } action: { _, isPastHeader in
+            withAnimation(.easeInOut(duration: 0.15)) {
+                showsBarTitle = isPastHeader
+            }
+        }
         .task {
             await viewModel.load()
             if let person = viewModel.person {
