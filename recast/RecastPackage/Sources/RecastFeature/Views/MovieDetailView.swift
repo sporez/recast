@@ -149,7 +149,7 @@ struct MovieDetailView: View {
                                preloaded: viewModel.watchProviders)
         }
         .sheet(isPresented: $showLoginSheet) {
-            AccountView()
+            SignInPromptSheet()
         }
         .task {
             await viewModel.load()

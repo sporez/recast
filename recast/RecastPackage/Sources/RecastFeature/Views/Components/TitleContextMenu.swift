@@ -55,7 +55,7 @@ struct TitleContextMenu: ViewModifier {
                     AddToListSheet(mediaId: id, mediaType: type, title: title)
                 }
                 .sheet(isPresented: $showLoginSheet) {
-                    AccountView()
+                    SignInPromptSheet()
                 }
                 .sensoryFeedback(.success, trigger: savedCount)
                 .alert("Couldn't Save", isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })) {
