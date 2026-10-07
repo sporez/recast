@@ -24,7 +24,7 @@ struct MovieDetailView: View {
                         posterPath: movie.posterPath,
                         voteAverage: movie.voteAverage,
                         releaseDate: movie.releaseDate,
-                        runtimeOrSeasons: formatRuntime(movie.runtime),
+                        runtimeOrSeasons: MediaFormat.runtime(minutes: movie.runtime),
                         genres: movie.genres
                     )
                     
@@ -138,13 +138,6 @@ struct MovieDetailView: View {
             await viewModel.load()
         }
         .accountToasts(viewModel.account)
-    }
-    
-    private func formatRuntime(_ minutes: Int?) -> String {
-        guard let minutes = minutes else { return "N/A" }
-        let h = minutes / 60
-        let m = minutes % 60
-        return "\(h)h \(m)m"
     }
     
     private func formatCurrency(_ value: Int) -> String {

@@ -151,6 +151,12 @@ struct OverviewSection: View {
     let isHidden: Bool
 
     var body: some View {
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Overview")
                 .font(.headline)

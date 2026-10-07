@@ -27,8 +27,8 @@ struct SeasonDetailView: View {
                             Text(season.name)
                                 .font(.title2.bold())
                             
-                            if let airDate = season.airDate {
-                                Text(DateUtils.formatDate(airDate))
+                            if let airDate = DateUtils.formattedDate(season.airDate) {
+                                Text(airDate)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
@@ -117,16 +117,13 @@ struct EpisodeRowView: View {
                             .lineLimit(2)
                     }
                     
-                    HStack {
-                        if let date = episode.airDate {
-                            Text(DateUtils.formatDate(date))
-                        }
-                        if let runtime = episode.runtime {
-                            Text("• \(runtime)m")
-                        }
+                    let details = [DateUtils.formattedDate(episode.airDate), MediaFormat.runtime(minutes: episode.runtime)]
+                        .compactMap { $0 }
+                    if !details.isEmpty {
+                        Text(details.joined(separator: " • "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 }
                 
                 Spacer()
@@ -154,8 +151,8 @@ struct EpisodeRowView: View {
 
     private var accessibilityDescription: String {
         var parts = [settings.hideEpisodeTitles ? "Episode \(episode.episodeNumber)" : "Episode \(episode.episodeNumber), \(episode.name)"]
-        if let airDate = episode.airDate {
-            parts.append(DateUtils.formatDate(airDate))
+        if let airDate = DateUtils.formattedDate(episode.airDate) {
+            parts.append(airDate)
         }
         if let runtime = episode.runtime {
             parts.append("\(runtime) minutes")

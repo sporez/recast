@@ -24,7 +24,7 @@ struct TVDetailView: View {
                         posterPath: show.posterPath,
                         voteAverage: show.voteAverage,
                         releaseDate: show.firstAirDate,
-                        runtimeOrSeasons: "\(show.numberOfSeasons ?? 0) Seasons",
+                        runtimeOrSeasons: MediaFormat.seasonCount(show.numberOfSeasons),
                         genres: show.genres
                     )
                     
@@ -96,13 +96,16 @@ struct TVDetailView: View {
                                                         .font(.caption.weight(.medium))
                                                         .lineLimit(1)
                                                         .foregroundStyle(.primary)
-                                                    Text("\(season.episodeCount ?? 0) eps")
-                                                        .font(.caption2)
-                                                        .foregroundStyle(.secondary)
+                                                    if let episodes = MediaFormat.episodeCount(season.episodeCount) {
+                                                        Text(episodes)
+                                                            .font(.caption2)
+                                                            .foregroundStyle(.secondary)
+                                                    }
                                                 }
                                                 .frame(width: 100)
                                                 .accessibilityElement(children: .ignore)
-                                                .accessibilityLabel("\(season.name), \(season.episodeCount ?? 0) episodes")
+                                                .accessibilityLabel([season.name, season.episodeCount.flatMap { $0 > 0 ? "\($0) episodes" : nil }]
+                                                    .compactMap { $0 }.joined(separator: ", "))
                                             }
                                             .buttonStyle(.plain)
                                             .accessibilityIdentifier("season.card")

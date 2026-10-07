@@ -11,10 +11,11 @@ struct DateUtilsTests {
         #expect(DateUtils.formatYear("June 2024") == nil)
     }
 
-    @Test func formatDateFallsBackToUnknown() {
-        #expect(DateUtils.formatDate(nil) == "Unknown")
-        #expect(DateUtils.formatDate("garbage") == "Unknown")
-        #expect(DateUtils.formatDate("2024-06-01") != "Unknown")
+    @Test func formattedDateOmitsMissingDates() {
+        #expect(DateUtils.formattedDate(nil) == nil)
+        #expect(DateUtils.formattedDate("") == nil)
+        #expect(DateUtils.formattedDate("garbage") == nil)
+        #expect(DateUtils.formattedDate("2024-06-01") != nil)
     }
 
     @Test func queryFormatterIgnoresDeviceCalendar() {

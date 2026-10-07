@@ -44,8 +44,8 @@ struct PersonDetailView: View {
                                 .font(.title)
                                 .fontWeight(.bold)
                             
-                            if let birthday = person.birthday {
-                                Text("Born: \(DateUtils.formatDate(birthday))")
+                            if let birthday = DateUtils.formattedDate(person.birthday) {
+                                Text("Born: \(birthday)")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }

@@ -6,7 +6,7 @@ struct DetailHeaderView: View {
     let posterPath: String?
     let voteAverage: Double
     let releaseDate: String?
-    let runtimeOrSeasons: String
+    let runtimeOrSeasons: String?
     let genres: [Genre]?
     
     var body: some View {
@@ -73,10 +73,14 @@ struct DetailHeaderView: View {
                                 .frame(width: 40, height: 40)
                             
                             VStack(alignment: .leading) {
-                                Text(DateUtils.formatDate(releaseDate))
-                                    .font(.caption)
-                                Text(runtimeOrSeasons)
-                                    .font(.caption)
+                                if let date = DateUtils.formattedDate(releaseDate) {
+                                    Text(date)
+                                        .font(.caption)
+                                }
+                                if let runtimeOrSeasons {
+                                    Text(runtimeOrSeasons)
+                                        .font(.caption)
+                                }
                             }
                             .foregroundStyle(.secondary)
                         }

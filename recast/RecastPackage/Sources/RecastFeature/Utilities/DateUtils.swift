@@ -27,10 +27,11 @@ struct DateUtils {
         return formatter
     }()
     
-    static func formatDate(_ dateString: String?) -> String {
+    /// "Jan 2, 2026"; nil when the date is missing or unreadable, so callers can omit it.
+    static func formattedDate(_ dateString: String?) -> String? {
         guard let dateString = dateString,
               let date = inputFormatter.date(from: dateString) else {
-            return "Unknown"
+            return nil
         }
         return outputFormatter.string(from: date)
     }
