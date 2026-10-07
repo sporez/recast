@@ -89,3 +89,19 @@ struct PersonCreditItem: Codable, Identifiable, Sendable, MediaItem {
         creditId = try c.decodeIfPresent(String.self, forKey: .creditId)
     }
 }
+
+extension PersonCreditItem {
+    /// TMDB genre ids for talk shows and news.
+    static let talkAndNewsGenres: Set<Int> = [10767, 10763]
+
+    /// Appearing as oneself (interviews, documentaries, archive footage) rather than a role.
+    var isSelfAppearance: Bool {
+        guard let character = character?.lowercased(), !character.isEmpty else { return false }
+        return character.contains("archive footage")
+            || character.range(of: #"\b(self|himself|herself|themselves)\b"#, options: .regularExpression) != nil
+    }
+
+    var isTalkOrNews: Bool {
+        !Set(genreIds).isDisjoint(with: Self.talkAndNewsGenres)
+    }
+}

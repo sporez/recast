@@ -44,7 +44,7 @@ final class PersonDetailViewModel {
             self.person = person
             self.castCredits = (creditsData?.cast ?? []).filter(\.isValid)
             self.crewCredits = (creditsData?.crew ?? []).filter(\.isValid)
-            self.credits = Self.knownFor(creditsData?.cast ?? [])
+            self.credits = Self.knownFor(cast: castCredits, crew: crewCredits, department: person.knownForDepartment)
         } catch {
             if !error.isCancellation {
                 self.error = error.localizedDescription
@@ -52,13 +52,18 @@ final class PersonDetailViewModel {
         }
     }
 
-    /// Valid credits, newest first, with repeat roles in the same title collapsed.
-    nonisolated static func knownFor(_ cast: [PersonCreditItem]) -> [PersonCreditItem] {
-        let sorted = cast
-            .filter { $0.isValid }
-            .sorted { ($0.releaseDateOrFirstAirDate ?? "") > ($1.releaseDateOrFirstAirDate ?? "") }
+    /// What a person is recognised for: their most-voted credits in the department they're
+    /// known for (Acting uses cast credits), leaving out talk and news shows and appearances
+    /// as themselves. Falls back to all credits when that department has none.
+    nonisolated static func knownFor(cast: [PersonCreditItem], crew: [PersonCreditItem],
+                                     department: String?, limit: Int = 10) -> [PersonCreditItem] {
+        let department = department ?? "Acting"
+        let pool = department == "Acting" ? cast : crew.filter { $0.department == department }
+        let ranked = (pool.isEmpty ? cast + crew : pool)
+            .filter { $0.isValid && !$0.isSelfAppearance && !$0.isTalkOrNews }
+            .sorted { ($0.voteCount, $0.popularity) > ($1.voteCount, $1.popularity) }
 
         var seen = Set<String>()
-        return sorted.filter { seen.insert($0.creditKey).inserted }
+        return Array(ranked.filter { seen.insert($0.creditKey).inserted }.prefix(limit))
     }
 }

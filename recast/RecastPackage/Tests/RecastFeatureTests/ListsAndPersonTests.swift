@@ -94,16 +94,54 @@ struct PersonCreditsTests {
         #expect(job.voteCount == 0)
     }
 
-    @Test func knownForSortsNewestFirstAndCollapsesRepeatRoles() throws {
+    /// Modelled on Matthew Perry: newest-first puts posthumous documentaries and archive
+    /// footage ahead of Friends.
+    static let perryCast = #"""
+    [{"id": 101, "name": "The One About Matthew Perry", "media_type": "tv", "first_air_date": "2024-10-01", "character": "Self (archive footage)", "vote_count": 4, "genre_ids": [99]},
+     {"id": 102, "title": "Hollywood Demons", "media_type": "movie", "release_date": "2024-06-01", "character": "Self (archive footage)", "vote_count": 2, "genre_ids": [99]},
+     {"id": 103, "title": "Matthew Perry: A Hollywood Tragedy", "media_type": "movie", "release_date": "2024-03-01", "character": "Himself", "vote_count": 3},
+     {"id": 104, "name": "The Tonight Show", "media_type": "tv", "first_air_date": "2014-02-17", "character": "Guest", "vote_count": 300, "genre_ids": [10767, 35]},
+     {"id": 1668, "name": "Friends", "media_type": "tv", "first_air_date": "1994-09-22", "character": "Chandler Bing", "vote_count": 9000, "episode_count": 236},
+     {"id": 10096, "title": "17 Again", "media_type": "movie", "release_date": "2009-03-11", "character": "Mike O'Donnell", "vote_count": 6000},
+     {"id": 2069, "title": "The Whole Nine Yards", "media_type": "movie", "release_date": "2000-02-18", "character": "Oz", "vote_count": 2500}]
+    """#
+
+    @Test("Known For leads with what people recognise, not the newest appearance")
+    func knownForRanksByRecognition() throws {
+        let cast = try JSONDecoder().decode([PersonCreditItem].self, from: Data(Self.perryCast.utf8))
+        let result = PersonDetailViewModel.knownFor(cast: cast, crew: [], department: "Acting")
+        #expect(result.map(\.titleOrName) == ["Friends", "17 Again", "The Whole Nine Yards"])
+    }
+
+    @Test("A director's Known For is what they directed, not their cameos")
+    func directorKnownFor() throws {
+        let cast = try [credit(#"{"id": 1, "title": "Cameo", "media_type": "movie", "character": "Korg", "vote_count": 20000}"#)]
+        let crew = try [
+            credit(#"{"id": 2, "title": "Film A", "media_type": "movie", "job": "Director", "department": "Directing", "vote_count": 5000}"#),
+            credit(#"{"id": 3, "title": "Film B", "media_type": "movie", "job": "Director", "department": "Directing", "vote_count": 8000}"#),
+            credit(#"{"id": 3, "title": "Film B", "media_type": "movie", "job": "Screenplay", "department": "Writing", "vote_count": 8000}"#),
+        ]
+        let result = PersonDetailViewModel.knownFor(cast: cast, crew: crew, department: "Directing")
+        #expect(result.map(\.titleOrName) == ["Film B", "Film A"])
+    }
+
+    @Test("With no credits in their department, Known For falls back to everything")
+    func knownForFallback() throws {
+        let cast = try [credit(#"{"id": 1, "title": "Only Role", "media_type": "movie", "character": "Lead", "vote_count": 10}"#)]
+        #expect(PersonDetailViewModel.knownFor(cast: cast, crew: [], department: "Writing").map(\.id) == [1])
+    }
+
+    @Test("Repeat roles in one title collapse; a movie and show sharing an id don't; untitled credits drop")
+    func knownForCollapsesRepeatRoles() throws {
         let cast = try [
-            credit(#"{"id": 1, "title": "Old", "media_type": "movie", "release_date": "1999-01-01"}"#),
-            credit(#"{"id": 2, "name": "Show", "media_type": "tv", "first_air_date": "2020-01-01", "character": "A"}"#),
-            credit(#"{"id": 2, "name": "Show", "media_type": "tv", "first_air_date": "2020-01-01", "character": "B"}"#),
-            credit(#"{"id": 1, "name": "Same id, TV", "media_type": "tv", "first_air_date": "2010-01-01"}"#),
-            credit(#"{"id": 3, "media_type": "movie"}"#),
+            credit(#"{"id": 1, "title": "Old", "media_type": "movie", "vote_count": 30}"#),
+            credit(#"{"id": 2, "name": "Show", "media_type": "tv", "character": "A", "vote_count": 50}"#),
+            credit(#"{"id": 2, "name": "Show", "media_type": "tv", "character": "B", "vote_count": 50}"#),
+            credit(#"{"id": 1, "name": "Same id, TV", "media_type": "tv", "vote_count": 40}"#),
+            credit(#"{"id": 3, "media_type": "movie", "vote_count": 99}"#),
         ]
 
-        let result = PersonDetailViewModel.knownFor(cast)
+        let result = PersonDetailViewModel.knownFor(cast: cast, crew: [], department: "Acting")
 
         #expect(result.map(\.creditKey) == ["tv-2", "tv-1", "movie-1"])
     }
