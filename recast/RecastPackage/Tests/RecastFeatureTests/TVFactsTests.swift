@@ -88,3 +88,30 @@ struct EpisodeAiringInfoTests {
         #expect(EpisodeAiringInfo(show: tv, hidesEpisodeTitles: false) == nil)
     }
 }
+
+@Suite("Episodes")
+struct EpisodeTests {
+    @Test("Episodes from a season response carry guest stars and crew")
+    func episodeCredits() throws {
+        let json = #"""
+        {"id": 1, "name": "Season 1", "season_number": 1, "episodes": [
+            {"id": 85987, "name": "The One with the Thumb", "episode_number": 3, "season_number": 1, "vote_average": 7.6, "vote_count": 120,
+             "guest_stars": [{"id": 9, "name": "Guest Actor", "character": "Waiter", "profile_path": null}],
+             "crew": [{"id": 4, "name": "James Burrows", "job": "Director", "department": "Directing"},
+                      {"id": 5, "name": "Jeffrey Astrof", "job": "Writer", "department": "Writing"}]}
+        ]}
+        """#
+        let season = try JSONDecoder().decode(Season.self, from: Data(json.utf8))
+        let episode = try #require(season.episodes?.first)
+        #expect(episode.guestStars.map(\.displayRole) == ["Waiter"])
+        #expect(KeyCrew.lines(crew: episode.crew).map(\.label) == ["Directed by", "Written by"])
+        #expect(episode.voteCount == 120)
+    }
+
+    @Test func episodesWithoutCreditsStillDecode() throws {
+        let json = #"{"id": 1, "name": "S", "season_number": 1, "episodes": [{"id": 2, "name": "E", "episode_number": 1}]}"#
+        let episode = try #require(try JSONDecoder().decode(Season.self, from: Data(json.utf8)).episodes?.first)
+        #expect(episode.guestStars.isEmpty)
+        #expect(episode.crew.isEmpty)
+    }
+}

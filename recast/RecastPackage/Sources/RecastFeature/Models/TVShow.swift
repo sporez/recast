@@ -240,15 +240,22 @@ struct Episode: Codable, Identifiable, Sendable {
     let episodeNumber: Int
     let airDate: String?
     let voteAverage: Double
+    let voteCount: Int
     let runtime: Int?
-    
+    let seasonNumber: Int?
+    let guestStars: [CastMember]
+    let crew: [CrewMember]
+
     enum CodingKeys: String, CodingKey {
-        case id, name, overview
+        case id, name, overview, crew
         case stillPath = "still_path"
         case episodeNumber = "episode_number"
+        case seasonNumber = "season_number"
         case airDate = "air_date"
         case voteAverage = "vote_average"
+        case voteCount = "vote_count"
         case runtime = "runtime"
+        case guestStars = "guest_stars"
     }
 
     init(from decoder: Decoder) throws {
@@ -260,7 +267,13 @@ struct Episode: Codable, Identifiable, Sendable {
         episodeNumber = try c.decode(Int.self, forKey: .episodeNumber)
         airDate = try c.decodeIfPresent(String.self, forKey: .airDate)
         voteAverage = try c.decodeIfPresent(Double.self, forKey: .voteAverage) ?? 0
+        voteCount = try c.decodeIfPresent(Int.self, forKey: .voteCount) ?? 0
         runtime = try c.decodeIfPresent(Int.self, forKey: .runtime)
+        seasonNumber = try c.decodeIfPresent(Int.self, forKey: .seasonNumber)
+        // The season response lists each episode's guest stars and crew, so the episode
+        // screen needs no extra request
+        guestStars = try c.decodeIfPresent(LossyArray<CastMember>.self, forKey: .guestStars)?.elements ?? []
+        crew = try c.decodeIfPresent(LossyArray<CrewMember>.self, forKey: .crew)?.elements ?? []
     }
 }
 
