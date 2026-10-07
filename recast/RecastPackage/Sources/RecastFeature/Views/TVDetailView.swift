@@ -73,9 +73,6 @@ struct TVDetailView: View {
                                 if let episodes = show.numberOfEpisodes {
                                     InfoRowView(label: "Episodes", value: "\(episodes)")
                                 }
-                                if let creator = viewModel.crew.first(where: { $0.job == "Executive Producer" }) { // Often generic match
-                                    InfoRowView(label: "Producer", value: creator.name)
-                                }
                             }
                             
                             Spacer()
@@ -134,6 +131,9 @@ struct TVDetailView: View {
                             }
                         }
                         
+                        KeyCrewView(lines: KeyCrew.lines(crew: [], creators: show.createdBy ?? []),
+                                    source: CreditSource(id: show.id, type: .tv, title: show.name))
+
                         if !viewModel.cast.isEmpty {
                             CastRowView(cast: viewModel.cast, settings: settings.spoilers,
                                         source: CreditSource(id: show.id, type: .tv, title: show.name))

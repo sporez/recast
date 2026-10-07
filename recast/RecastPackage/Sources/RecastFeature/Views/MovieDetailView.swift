@@ -77,11 +77,6 @@ struct MovieDetailView: View {
                                 if let revenue = movie.revenue, revenue > 0 {
                                     InfoRowView(label: "Revenue", value: formatCurrency(revenue))
                                 }
-                                let directors = viewModel.crew.directors
-                                if !directors.isEmpty {
-                                    InfoRowView(label: directors.count == 1 ? "Director" : "Directors",
-                                                value: directors.map(\.name).joined(separator: ", "))
-                                }
                             }
                             
                             Spacer()
@@ -89,6 +84,9 @@ struct MovieDetailView: View {
                             DetailActionButtons(onHideSpoilers: { showSpoilerSettings = true })
                         }
                         
+                        KeyCrewView(lines: KeyCrew.lines(crew: viewModel.crew),
+                                    source: CreditSource(id: movie.id, type: .movie, title: movie.title))
+
                         // Cast
                         if !viewModel.cast.isEmpty {
                             CastRowView(cast: viewModel.cast, settings: settings.spoilers,
