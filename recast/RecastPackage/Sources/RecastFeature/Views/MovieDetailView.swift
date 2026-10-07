@@ -68,9 +68,10 @@ struct MovieDetailView: View {
                                 if let revenue = movie.revenue, revenue > 0 {
                                     InfoRowView(label: "Revenue", value: formatCurrency(revenue))
                                 }
-                                // Director
-                                if let director = viewModel.crew.first(where: { $0.job == "Director" }) {
-                                    InfoRowView(label: "Director", value: director.name)
+                                let directors = viewModel.crew.directors
+                                if !directors.isEmpty {
+                                    InfoRowView(label: directors.count == 1 ? "Director" : "Directors",
+                                                value: directors.map(\.name).joined(separator: ", "))
                                 }
                             }
                             

@@ -94,6 +94,13 @@ struct CrewMember: Codable, Identifiable, Sendable {
     }
 }
 
+extension [CrewMember] {
+    /// Everyone credited as Director, in credit order (co-directed films have several).
+    var directors: [CrewMember] {
+        filter { $0.job == "Director" }
+    }
+}
+
 struct Job: Codable, Sendable {
     let creditId: String
     let job: String
