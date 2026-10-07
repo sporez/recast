@@ -7,7 +7,21 @@ struct SpoilerText: View {
     let isHidden: Bool
     /// What the text is, for VoiceOver: "Episode title", "Character", "Summary"
     let label: String
-    @State private var isRevealed = false
+    /// Shared with the row when one reveal should show everything hidden in it
+    var revealed: Binding<Bool>?
+    @State private var localRevealed = false
+
+    private var isRevealed: Bool {
+        revealed?.wrappedValue ?? localRevealed
+    }
+
+    private func reveal() {
+        if let revealed {
+            revealed.wrappedValue = true
+        } else {
+            localRevealed = true
+        }
+    }
 
     var body: some View {
         let hides = isHidden && !isRevealed
@@ -16,14 +30,26 @@ struct SpoilerText: View {
             .contentShape(Rectangle())
             .onTapGesture {
                 if hides {
-                    withAnimation(.easeInOut(duration: 0.2)) { isRevealed = true }
+                    withAnimation(.easeInOut(duration: 0.2)) { reveal() }
                 }
             }
             .accessibilityLabel(hides ? "\(label) hidden to avoid spoilers" : text)
             .accessibilityAddTraits(hides ? .isButton : [])
             .accessibilityHint(hides ? "Double-tap to reveal" : "")
             .accessibilityAction {
-                if hides { isRevealed = true }
+                if hides { reveal() }
             }
+    }
+}
+
+extension View {
+    /// Lets VoiceOver users reveal a row's spoiler-hidden details, which the row's combined
+    /// label leaves out.
+    func spoilerRevealAction(isHiding: Bool, revealed: Binding<Bool>) -> some View {
+        accessibilityActions {
+            if isHiding {
+                Button("Reveal hidden details") { revealed.wrappedValue = true }
+            }
+        }
     }
 }

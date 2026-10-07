@@ -166,13 +166,11 @@ struct OverviewSection: View {
             Text("Overview")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Text(text)
+            SpoilerText(text: text, isHidden: isHidden, label: "Overview")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .lineSpacing(4)
                 .lineLimit(isExpanded ? nil : 4)
-                .redacted(reason: isHidden ? .placeholder : [])
-                .accessibilityLabel(isHidden ? "Overview hidden to avoid spoilers" : text)
             // Roughly four lines; shorter overviews show in full without a button
             if !isHidden && text.count > 280 {
                 Button(isExpanded ? "Less" : "More") {

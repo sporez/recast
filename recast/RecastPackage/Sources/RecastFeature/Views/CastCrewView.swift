@@ -70,6 +70,17 @@ private struct CreditRowView: View {
     let row: CreditRow
     let hidesRole: Bool
     let hidesEpisodes: Bool
+    @State private var isRevealed = false
+
+    private var visibleDetails: String? {
+        let parts = [row.role, MediaFormat.episodeCount(row.episodeCount)].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Something in the details line is a spoiler; one tap reveals the whole line
+    private var hasHiddenDetail: Bool {
+        (hidesRole && row.role != nil) || (hidesEpisodes && row.episodeCount != nil)
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -87,16 +98,16 @@ private struct CreditRowView: View {
                 Text(row.name)
                     .font(.subheadline.weight(.medium))
                     .lineLimit(2)
-                let details = [hidesRole ? nil : row.role,
-                               hidesEpisodes ? nil : MediaFormat.episodeCount(row.episodeCount)].compactMap { $0 }
-                if !details.isEmpty {
-                    Text(details.joined(separator: " · "))
+                if let visibleDetails {
+                    SpoilerText(text: visibleDetails, isHidden: hasHiddenDetail, label: "Role", revealed: $isRevealed)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(hasHiddenDetail && !isRevealed ? row.name : [row.name, visibleDetails].compactMap { $0 }.joined(separator: ", "))
+        .spoilerRevealAction(isHiding: hasHiddenDetail && !isRevealed, revealed: $isRevealed)
     }
 }

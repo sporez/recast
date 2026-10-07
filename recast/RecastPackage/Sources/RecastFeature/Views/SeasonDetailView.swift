@@ -103,44 +103,46 @@ struct SeasonDetailView: View {
 struct EpisodeRowView: View {
     let episode: Episode
     let settings: SpoilerSettings
-    
+    /// One tap on any hidden part reveals the whole row's title, still and summary
+    @State private var isRevealed = false
+
+    private var hidesTitle: Bool { settings.hideEpisodeTitles && !isRevealed }
+    private var hidesStill: Bool { settings.hideEpisodeThumbnails && !isRevealed }
+    private var hidesSummary: Bool { settings.hideSummaries && !isRevealed }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 // Thumbnail
                 ZStack {
-                    if settings.hideEpisodeThumbnails {
+                    if hidesStill {
                         Rectangle()
-                            .fill(Color.gray.opacity(0.2))
+                            .fill(.quaternary)
                             .overlay {
                                 Image(systemName: "eye.slash")
                                     .foregroundStyle(.secondary)
                             }
+                            .contentShape(Rectangle())
+                            .onTapGesture { withAnimation { isRevealed = true } }
                     } else {
                         CachedAsyncImage(url: TMDBConfig.imageURL(path: episode.stillPath, size: .w342)) { image in
                             image.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {
-                            Rectangle().fill(Color.gray.opacity(0.3))
+                            Rectangle().fill(.quaternary)
                                 .overlay(Image(systemName: "photo").foregroundStyle(.secondary))
                         }
                     }
                 }
                 .frame(width: 120, height: 68)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                
+
                 VStack(alignment: .leading, spacing: 4) {
-                    if settings.hideEpisodeTitles {
-                        Text("Episode \(episode.episodeNumber)")
-                            .font(.headline)
-                        Text("Redacted Title")
-                            .font(.subheadline)
-                            .redacted(reason: .placeholder)
-                    } else {
-                        Text("\(episode.episodeNumber). \(episode.name)")
-                            .font(.headline)
-                            .lineLimit(2)
-                    }
-                    
+                    SpoilerText(text: episode.name.isEmpty ? "Episode \(episode.episodeNumber)" : "\(episode.episodeNumber). \(episode.name)",
+                                isHidden: settings.hideEpisodeTitles, label: "Episode \(episode.episodeNumber) title",
+                                revealed: $isRevealed)
+                        .font(.headline)
+                        .lineLimit(2)
+
                     let details = [DateUtils.formattedDate(episode.airDate), MediaFormat.runtime(minutes: episode.runtime)]
                         .compactMap { $0 }
                     if !details.isEmpty {
@@ -149,36 +151,29 @@ struct EpisodeRowView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                
+
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }
-            
+
             if !episode.overview.isEmpty {
-                if settings.hideSummaries {
-                    Text(episode.overview)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .redacted(reason: .placeholder)
-                } else {
-                    Text(episode.overview)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(3)
-                }
+                SpoilerText(text: episode.overview, isHidden: settings.hideSummaries, label: "Summary", revealed: $isRevealed)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
             }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityDescription)
+        .spoilerRevealAction(isHiding: hidesTitle || hidesSummary || hidesStill, revealed: $isRevealed)
     }
 
     private var accessibilityDescription: String {
-        var parts = [settings.hideEpisodeTitles ? "Episode \(episode.episodeNumber)" : "Episode \(episode.episodeNumber), \(episode.name)"]
+        var parts = [hidesTitle ? "Episode \(episode.episodeNumber)" : "Episode \(episode.episodeNumber), \(episode.name)"]
         if let airDate = DateUtils.formattedDate(episode.airDate) {
             parts.append(airDate)
         }
@@ -186,7 +181,7 @@ struct EpisodeRowView: View {
             parts.append("\(runtime) minutes")
         }
         if !episode.overview.isEmpty {
-            parts.append(settings.hideSummaries ? "Summary hidden" : episode.overview)
+            parts.append(hidesSummary ? "Summary hidden" : episode.overview)
         }
         return parts.joined(separator: ", ")
     }

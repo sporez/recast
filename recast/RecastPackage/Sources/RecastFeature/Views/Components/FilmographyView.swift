@@ -75,14 +75,20 @@ private struct FilmographyRow: View {
     let isUpcoming: Bool
     let hidesRole: Bool
     let hidesEpisodes: Bool
+    @State private var isRevealed = false
 
     private var details: String? {
         let parts = [
-            hidesRole ? nil : entry.role,
-            hidesEpisodes ? nil : MediaFormat.episodeCount(entry.episodeCount),
+            entry.role,
+            MediaFormat.episodeCount(entry.episodeCount),
             isUpcoming ? DateUtils.formattedDate(entry.date) : nil,
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// Something in the details line is a spoiler; one tap reveals the whole line
+    private var hasHiddenDetail: Bool {
+        (hidesRole && entry.role != nil) || (hidesEpisodes && entry.episodeCount != nil)
     }
 
     var body: some View {
@@ -110,7 +116,7 @@ private struct FilmographyRow: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     if let details {
-                        Text(details)
+                        SpoilerText(text: details, isHidden: hasHiddenDetail, label: "Role", revealed: $isRevealed)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
@@ -121,7 +127,8 @@ private struct FilmographyRow: View {
             .padding(.vertical, 6)
             .contentShape(Rectangle())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel([entry.title, details].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityLabel(hasHiddenDetail && !isRevealed ? entry.title : [entry.title, details].compactMap { $0 }.joined(separator: ", "))
+            .spoilerRevealAction(isHiding: hasHiddenDetail && !isRevealed, revealed: $isRevealed)
         }
         .buttonStyle(.plain)
         .titleContextMenu(id: entry.mediaID, type: entry.type, title: entry.title)
