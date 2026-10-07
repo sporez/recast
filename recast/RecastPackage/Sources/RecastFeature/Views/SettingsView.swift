@@ -57,10 +57,10 @@ struct SettingsView: View {
                         Slider(
                             value: Binding(
                                 get: { store.discover.upcomingPopularityThreshold },
-                                set: { store.discover.upcomingPopularityThreshold = $0 }
+                                // Snap to whole numbers without `step:`, which makes iOS 26 draw a tick per value
+                                set: { store.discover.upcomingPopularityThreshold = $0.rounded() }
                             ),
-                            in: 0...100,
-                            step: 1
+                            in: 0...100
                         ) {
                             Text("Popularity Threshold")
                         } minimumValueLabel: {
@@ -81,20 +81,7 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Button {
-                        showAdvancedSettings.toggle()
-                    } label: {
-                        HStack {
-                            Text("Advanced")
-                            Spacer()
-                            Image(systemName: showAdvancedSettings ? "chevron.down" : "chevron.right")
-                                .foregroundStyle(.secondary)
-                                .font(.caption)
-                        }
-                    }
-                    .foregroundStyle(.primary)
-
-                    if showAdvancedSettings {
+                    DisclosureGroup("Advanced", isExpanded: $showAdvancedSettings) {
                         // Cache Stats
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Cache Performance")
@@ -183,8 +170,8 @@ struct SettingsView: View {
                                 Text("Clear All Cache")
                             }
                         }
-
                     }
+                    .tint(.primary)
                 }
 
                                 Section {
