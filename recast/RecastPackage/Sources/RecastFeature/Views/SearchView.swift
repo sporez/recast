@@ -104,16 +104,7 @@ struct SearchView: View {
                 await viewModel.loadSuggestionsIfNeeded()
             }
             .navigationTitle("Search")
-            .navigationDestination(for: MediaDestination.self) { destination in
-                 switch destination {
-                case .movie(let id):
-                    MovieDetailView(id: id)
-                case .tv(let id):
-                    TVDetailView(id: id)
-                case .person(let id):
-                    PersonDetailView(id: id)
-                }
-            }
+            .mediaDestinations()
         }
     }
 

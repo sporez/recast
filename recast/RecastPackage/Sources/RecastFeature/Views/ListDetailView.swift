@@ -53,13 +53,3 @@ struct ListDetailView: View {
         }
     }
 }
-
-extension MediaDestination {
-    static func from(_ item: TMDBListItem) -> MediaDestination {
-        if item.mediaTypeOrDefault == "movie" {
-            return .movie(item.id)
-        } else {
-            return .tv(item.id)
-        }
-    }
-}

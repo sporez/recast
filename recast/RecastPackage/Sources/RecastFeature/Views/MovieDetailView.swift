@@ -82,7 +82,8 @@ struct MovieDetailView: View {
                         
                         // Cast
                         if !viewModel.cast.isEmpty {
-                            CastRowView(cast: viewModel.cast, settings: settings.spoilers)
+                            CastRowView(cast: viewModel.cast, settings: settings.spoilers,
+                                        source: CreditSource(id: movie.id, type: .movie, title: movie.title))
                                 .padding(.horizontal, -16) // Negate parent padding for scroll
                         }
                         

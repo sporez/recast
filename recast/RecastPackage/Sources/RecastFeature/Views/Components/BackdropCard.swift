@@ -42,7 +42,9 @@ struct BackdropCard: View {
     }
 
     var body: some View {
-        NavigationLink(value: MediaDestination(id: id, type: type)) {
+        NavigationLink(value: MediaDestination(id: id, type: type,
+                                               preview: MediaPreview(title: title, posterPath: posterPath,
+                                                                     backdropPath: backdropPath, date: releaseDate))) {
             ZStack(alignment: .bottomLeading) {
                 // Background Image - prefer backdrop, fall back to poster
                 if let url = imageURL {

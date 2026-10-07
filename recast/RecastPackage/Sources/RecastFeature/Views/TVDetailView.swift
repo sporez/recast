@@ -126,7 +126,8 @@ struct TVDetailView: View {
                         }
                         
                         if !viewModel.cast.isEmpty {
-                            CastRowView(cast: viewModel.cast, settings: settings.spoilers)
+                            CastRowView(cast: viewModel.cast, settings: settings.spoilers,
+                                        source: CreditSource(id: show.id, type: .tv, title: show.name))
                                 .padding(.horizontal, -16)
                         }
                         

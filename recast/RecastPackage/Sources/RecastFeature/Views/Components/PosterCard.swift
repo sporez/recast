@@ -33,7 +33,8 @@ struct PosterCard: View {
     }
     
     var body: some View {
-        NavigationLink(value: MediaDestination(id: id, type: type)) {
+        NavigationLink(value: MediaDestination(id: id, type: type,
+                                               preview: MediaPreview(title: title, posterPath: posterPath, date: releaseDate))) {
             VStack(alignment: .leading, spacing: isCompact ? 4 : 8) {
                 // Poster Image
                 CachedAsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { image in
@@ -153,25 +154,6 @@ struct CardFrameModifier: ViewModifier {
             content
                 .aspectRatio(2/3, contentMode: .fit)
                 .frame(maxWidth: .infinity)
-        }
-    }
-}
-
-// Helper for Navigation
-enum MediaDestination: Hashable {
-    case movie(Int)
-    case tv(Int)
-    case person(Int)
-    
-    init(id: Int, type: MediaType) {
-        switch type {
-        case .movie: self = .movie(id)
-        case .tv: self = .tv(id)
-        case .person: self = .person(id)
-        case .mixed:
-            // Mixed sections must pass each item's real type
-            assertionFailure("MediaDestination needs a concrete media type")
-            self = .movie(id)
         }
     }
 }

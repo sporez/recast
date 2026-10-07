@@ -112,16 +112,7 @@ struct DiscoverView: View {
                     .accessibilityLabel("Settings")
                 }
             }
-            .navigationDestination(for: MediaDestination.self) { destination in
-                switch destination {
-                case .movie(let id):
-                    MovieDetailView(id: id)
-                case .tv(let id):
-                    TVDetailView(id: id)
-                case .person(let id):
-                    PersonDetailView(id: id)
-                }
-            }
+            .mediaDestinations()
             .navigationDestination(for: String.self) { tag in
                 if tag == "Search" {
                     SearchView()

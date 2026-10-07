@@ -100,16 +100,7 @@ struct ListsView: View {
                 await viewModel.load()
             }
             // Handle Media Items (Movies/TV/People)
-            .navigationDestination(for: MediaDestination.self) { destination in
-                switch destination {
-                case .movie(let id):
-                    MovieDetailView(id: id)
-                case .tv(let id):
-                    TVDetailView(id: id)
-                case .person(let id):
-                    PersonDetailView(id: id)
-                }
-            }
+            .mediaDestinations()
             // Handle Lists (Favorites/Watchlist/Custom)
             .navigationDestination(for: ListsNavigationDestination.self) { destination in
                 switch destination {

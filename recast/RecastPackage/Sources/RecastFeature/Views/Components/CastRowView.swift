@@ -3,6 +3,8 @@ import SwiftUI
 struct CastRowView: View {
     let cast: [CastMember]
     var settings: SpoilerSettings = SpoilerSettings()
+    /// The title these credits belong to, passed on so the person page can say "In … as …"
+    var source: CreditSource?
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -14,7 +16,8 @@ struct CastRowView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 16) {
                     ForEach(cast) { member in
-                        NavigationLink(value: MediaDestination.person(member.id)) {
+                        NavigationLink(value: MediaDestination.person(
+                            member.id, context: source?.context(role: member.displayRole, episodeCount: member.episodeCount))) {
                             VStack {
                                 CachedAsyncImage(url: TMDBConfig.imageURL(path: member.profilePath, size: .w185)) { image in
                                     image

@@ -227,16 +227,7 @@ struct AccountView: View {
             }
             .interactiveDismissDisabled(apiKey.isEmpty)
             .authErrorAlert()
-            .navigationDestination(for: MediaDestination.self) { destination in
-                switch destination {
-                case .movie(let id):
-                    MovieDetailView(id: id)
-                case .tv(let id):
-                    TVDetailView(id: id)
-                case .person(let id):
-                    PersonDetailView(id: id)
-                }
-            }
+            .mediaDestinations()
             .sheet(isPresented: $showCreateListSheet) {
                 CreateListSheet { newList in
                     customLists.insert(newList, at: 0)

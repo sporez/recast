@@ -90,7 +90,10 @@ struct PersonDetailView: View {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 LazyHStack(spacing: 16) {
                                     ForEach(viewModel.credits, id: \.creditKey) { credit in
-                                        NavigationLink(value: MediaDestination(id: credit.id, type: credit.type)) {
+                                        NavigationLink(value: MediaDestination(
+                                            id: credit.id, type: credit.type,
+                                            preview: MediaPreview(title: credit.titleOrName, posterPath: credit.posterPath,
+                                                                  backdropPath: credit.backdropPath, date: credit.releaseDateOrFirstAirDate))) {
                                             VStack(alignment: .leading, spacing: 8) {
                                                 if let posterPath = credit.posterPath,
                                                    let url = TMDBConfig.imageURL(path: posterPath) {
