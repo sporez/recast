@@ -77,6 +77,19 @@ struct TMDBConfig {
         credentialCache.withLock { $0[key] = trimmed }
     }
 
+    /// Either credential is enough to browse: the read token works for v3 requests too.
+    static var hasCredentials: Bool {
+        hasCredentials(apiKey: apiKey, readToken: v4AccessToken)
+    }
+
+    static func hasCredentials(apiKey: String, readToken: String) -> Bool {
+        !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !readToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Where to get a free API key and read access token.
+    static let apiSettingsURL = URL(string: "https://www.themoviedb.org/settings/api")!
+
     static let apiBaseURL = "https://api.themoviedb.org"
     
     private static let imageBaseURLStorageKey = "tmdb_image_base_url"

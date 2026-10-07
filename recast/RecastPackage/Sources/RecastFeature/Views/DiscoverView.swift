@@ -135,7 +135,7 @@ struct DiscoverView: View {
         }
         .task {
             // Auto-prompt for setup if keys are missing
-            if TMDBConfig.apiKey.isEmpty {
+            if !TMDBConfig.hasCredentials {
                 showingAccount = true
             }
             await viewModel.loadData()

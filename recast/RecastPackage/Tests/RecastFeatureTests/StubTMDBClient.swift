@@ -56,6 +56,14 @@ final class StubTMDBClient: TMDBClient, @unchecked Sendable {
         try await respond("PUT", endpoint)
     }
 
+    /// Recorded as "VALIDATE"; the handler gets the credential in the method name
+    /// ("VALIDATE key:<k>" or "VALIDATE token:<t>") and throws to reject it.
+    func validateCredentials(apiKey: String, readToken: String) async throws {
+        let label = apiKey.isEmpty ? "VALIDATE token:\(readToken)" : "VALIDATE key:\(apiKey)"
+        lock.withLock { recordedCalls.append(("VALIDATE", .authentication)) }
+        _ = try await handler(label, .authentication)
+    }
+
     func invalidateUserCache() async {
         lock.withLock { recordedInvalidations += 1 }
     }

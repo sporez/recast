@@ -63,7 +63,7 @@ struct CacheConfiguration: Codable, Sendable {
         // Actions/Updates (Never cache)
         case .v3AddToList, .markFavorite, .addToWatchlist,
              .rateMovie, .rateTV, .accountStatesMovie, .accountStatesTV,
-             .v4UpdateItems, .v4RemoveItems, .v4ListItemStatus, .v4CreateList, .v4DeleteList, .v4UpdateList:
+             .v4UpdateItems, .v4RemoveItems, .v4ListItemStatus, .v4CreateList, .v4DeleteList, .v4UpdateList, .authentication:
             return 0
         }
     }

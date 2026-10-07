@@ -6,7 +6,13 @@ struct AccountView: View {
     private var authManager = AuthManager.shared
     @State private var apiKey: String = TMDBConfig.apiKey
     @State private var v4Token: String = TMDBConfig.v4AccessToken
+    @State private var credentialCheck = CredentialCheckModel()
+    @State private var safariURL: URL?
     @Environment(\.dismiss) private var dismiss
+
+    private var hasCredentials: Bool {
+        TMDBConfig.hasCredentials(apiKey: apiKey, readToken: v4Token)
+    }
 
     init(showsRejectedKeyNotice: Bool = false) {
         self.showsRejectedKeyNotice = showsRejectedKeyNotice
@@ -15,7 +21,7 @@ struct AccountView: View {
     var body: some View {
         NavigationStack {
             List {
-                if showsRejectedKeyNotice && !apiKey.isEmpty {
+                if showsRejectedKeyNotice && hasCredentials {
                     Section {
                         Label("TMDB didn't accept this API key. Check it under API Configuration below.",
                               systemImage: "exclamationmark.triangle.fill")
@@ -23,26 +29,35 @@ struct AccountView: View {
                     }
                 }
 
-                if apiKey.isEmpty {
-                    // Onboarding / Setup Section
+                if !hasCredentials {
+                    // First-run setup
                     Section {
-                        VStack(spacing: 20) {
+                        VStack(spacing: 16) {
                             Image(systemName: "key.fill")
-                                .font(.system(size: 60))
-                                .foregroundStyle(.blue)
-                                .padding(.top, 20)
+                                .font(.system(size: 52))
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 12)
+                                .accessibilityHidden(true)
 
-                            Text("Setup Required")
+                            Text("Connect to TMDB")
                                 .font(.title2)
                                 .fontWeight(.bold)
 
-                            Text("To start using the app, please enter your TMDB API Key (v3) below. You can find this in your Account Settings on the TMDB website.\n\nv4 Access Token is required for custom user lists.")
+                            Text("Recast shows movie and TV information from TMDB, the free community database. Paste your TMDB API key or API read access token below. Both are free with a TMDB account.")
                                 .multilineTextAlignment(.center)
                                 .foregroundStyle(.secondary)
-                                .padding(.horizontal)
+
+                            Button {
+                                safariURL = TMDBConfig.apiSettingsURL
+                            } label: {
+                                Label("Get a Free API Key", systemImage: "arrow.up.right.square")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.glassProminent)
+                            .controlSize(.large)
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.bottom, 20)
+                        .padding(.bottom, 12)
                     }
                     .listRowBackground(Color.clear)
                 } else if authManager.isAuthenticated {
@@ -164,18 +179,20 @@ struct AccountView: View {
 
                 // API Configuration Section (always visible)
                 Section {
-                    SecureField("TMDB API Key (v3)", text: $apiKey)
+                    SecureField("API key", text: $apiKey)
                         .onChange(of: apiKey) { _, newValue in
                             TMDBConfig.apiKey = newValue
                         }
-                    SecureField("TMDB Access Token (v4)", text: $v4Token)
+                    CredentialStatusRow(status: credentialCheck.apiKeyStatus, name: "API key")
+                    SecureField("API read access token", text: $v4Token)
                         .onChange(of: v4Token) { _, newValue in
                             TMDBConfig.v4AccessToken = newValue
                         }
+                    CredentialStatusRow(status: credentialCheck.tokenStatus, name: "read access token")
                 } header: {
                     Text("API Configuration")
                 } footer: {
-                    Text("The Access Token (v4) is required for mixed-media custom lists. You can find it in your TMDB account settings.")
+                    Text("Either one lets you browse. The read access token is also needed to create and edit lists. Both are on TMDB's API settings page.")
                 }
             }
             .navigationTitle("Account")
@@ -185,10 +202,14 @@ struct AccountView: View {
                     Button("Done") {
                         dismiss()
                     }
-                    .disabled(apiKey.isEmpty)
+                    .disabled(!hasCredentials)
                 }
             }
-            .interactiveDismissDisabled(apiKey.isEmpty)
+            .interactiveDismissDisabled(!hasCredentials)
+            .task(id: "\(apiKey)|\(v4Token)") {
+                await credentialCheck.check(apiKey: apiKey, token: v4Token)
+            }
+            .safariSheet(url: $safariURL)
             .authErrorAlert()
             .mediaDestinations()
         }
@@ -310,6 +331,43 @@ struct AccountListsView: View {
             } catch {
                 removeError = "Couldn't remove \(item.titleOrName) from \(listType.title). \(error.localizedDescription)"
             }
+        }
+    }
+}
+
+/// "✓ API key works" / "✗ TMDB didn't accept this API key" under a credential field.
+private struct CredentialStatusRow: View {
+    let status: CredentialCheckModel.Status
+    /// As it reads mid-sentence: "API key", "read access token"
+    let name: String
+
+    private var capitalizedName: String {
+        name.prefix(1).uppercased() + name.dropFirst()
+    }
+
+    var body: some View {
+        switch status {
+        case .empty:
+            EmptyView()
+        case .checking:
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Checking with TMDB…")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        case .valid:
+            Label("\(capitalizedName) works", systemImage: "checkmark.circle.fill")
+                .font(.footnote)
+                .foregroundStyle(.green)
+        case .rejected:
+            Label("TMDB didn't accept this \(name)", systemImage: "xmark.circle.fill")
+                .font(.footnote)
+                .foregroundStyle(.red)
+        case .unchecked:
+            Label("Couldn't reach TMDB to check it", systemImage: "wifi.slash")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 }

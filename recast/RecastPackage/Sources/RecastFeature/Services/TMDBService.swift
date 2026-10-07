@@ -60,6 +60,8 @@ enum TMDBEndpoint: Hashable, Sendable {
     case v4DeleteList(listId: Int)
     case v4UpdateList(listId: Int)
     case configuration
+    /// Checks credentials (GET /authentication); used by setup, never cached
+    case authentication
     /// Any endpoint at a specific results page; build with `endpoint.page(_:)`
     indirect case paged(TMDBEndpoint, page: Int)
 
@@ -120,6 +122,7 @@ enum TMDBEndpoint: Hashable, Sendable {
         case .v4DeleteList(let listId): return "/4/list/\(listId)"
         case .v4UpdateList(let listId): return "/4/list/\(listId)"
         case .configuration: return "/configuration"
+        case .authentication: return "/authentication"
         }
     }
     
@@ -308,6 +311,18 @@ actor TMDBService {
     func delete<T: Codable & Sendable>(endpoint: TMDBEndpoint) async throws -> T {
         let data = try await perform(endpoint, method: "DELETE")
         return try decode(data, for: endpoint)
+    }
+
+    /// Asks TMDB whether these credentials work, without saving them. Throws
+    /// `TMDBError.http(401)` when they're rejected.
+    func validateCredentials(apiKey: String, readToken: String) async throws {
+        let credentials = TMDBCredentials(apiKey: apiKey, readToken: readToken, authorizedToken: nil)
+        let (request, _) = try Self.makeRequest(path: TMDBEndpoint.authentication.path, credentials: credentials)
+        let (_, response) = try await Self.apiSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw TMDBError.invalidResponse }
+        guard (200...299).contains(http.statusCode) else {
+            throw TMDBError.http(status: http.statusCode, message: nil)
+        }
     }
 
     func put<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
