@@ -8,6 +8,8 @@ struct MovieDetailView: View {
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
     @State private var showLoginSheet = false
+    /// The title moves into the bar once the header has scrolled away
+    @State private var showsBarTitle = false
     
     /// The tapped card's title and artwork, shown while the details load
     let preview: MediaPreview?
@@ -102,7 +104,25 @@ struct MovieDetailView: View {
             .padding(.bottom, 40)
         }
         .ignoresSafeArea(edges: .top)
+        // The title names this page in the back-button history; the visible copy only
+        // appears once the header has scrolled away
+        .navigationTitle(viewModel.movie?.title ?? preview?.title ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > 320
+        } action: { _, isPastHeader in
+            withAnimation(.easeInOut(duration: 0.15)) {
+                showsBarTitle = isPastHeader
+            }
+        }
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(viewModel.movie?.title ?? preview?.title ?? "")
+                    .font(.headline)
+                    .lineLimit(1)
+                    .opacity(showsBarTitle ? 1 : 0)
+                    .accessibilityHidden(!showsBarTitle)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 8) {
                     MediaListMenu(account: viewModel.account) {
