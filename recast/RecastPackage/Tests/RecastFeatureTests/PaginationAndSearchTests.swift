@@ -82,17 +82,18 @@ struct SearchViewModelTests {
         }
     }
 
-    @Test func searchShowsMoviesAndSkipsPeople() async {
+    @Test func searchShowsMoviesAndPeople() async {
         let viewModel = SearchViewModel(client: makeClient(), debounce: .zero)
         viewModel.query = "  dune "
         await viewModel.searchCurrentQuery()
 
         #expect(viewModel.activeQuery == "dune")
-        #expect(viewModel.results.items.map(\.id) == ["m-10"])
+        #expect(viewModel.results.items.map(\.id) == ["m-10", "p-99"])
         #expect(viewModel.results.canLoadMore)
 
         await viewModel.results.loadNextPage()
-        #expect(viewModel.results.items.map(\.id) == ["m-10", "m-20"])
+        // The same person on page 2 isn't repeated
+        #expect(viewModel.results.items.map(\.id) == ["m-10", "p-99", "m-20"])
     }
 
     @Test func newQueryReplacesResults() async {
@@ -107,7 +108,7 @@ struct SearchViewModelTests {
             return
         }
         #expect(movie.title == "heat 1")
-        #expect(viewModel.results.items.count == 1)
+        #expect(viewModel.results.items.map(\.id) == ["m-10", "p-99"])
     }
 
     @Test func failedSearchSurfacesError() async {
