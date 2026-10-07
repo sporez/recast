@@ -1,7 +1,7 @@
 # Recast
 
 ![Swift](https://img.shields.io/badge/Swift-6.1-orange.svg)
-![SwiftUI](https://img.shields.io/badge/SwiftUI-iOS%2018.4-blue.svg)
+![SwiftUI](https://img.shields.io/badge/SwiftUI-iOS%2026-blue.svg)
 ![Platform](https://img.shields.io/badge/Platform-iOS-lightgrey.svg)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
@@ -34,7 +34,7 @@ Try the latest public beta on TestFlight:
 ### Requirements
 
 - Xcode 16.3 or later (Swift 6.1)
-- iOS 18.4 or later
+- iOS 26 or later
 - A TMDB account with a v3 API key and v4 access token
 
 ### Setup

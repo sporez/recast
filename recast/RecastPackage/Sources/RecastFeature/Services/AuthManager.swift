@@ -352,7 +352,11 @@ extension AuthManager: ASWebAuthenticationPresentationContextProviding {
         if let window = scene?.keyWindow ?? scene?.windows.first {
             return window
         }
-        return ASPresentationAnchor()
+        guard let scene else {
+            // Sign-in only starts from a tap in an on-screen window, so a scene always exists
+            preconditionFailure("Sign-in needs a connected window scene")
+        }
+        return ASPresentationAnchor(windowScene: scene)
     }
 }
 
