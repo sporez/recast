@@ -26,6 +26,12 @@ final class RecastUITests: XCTestCase {
         app.launchArguments += ["-uitest-api-key", "ui-test-placeholder"]
         app.launch()
 
+        // The placeholder key is rejected, so Account opens once by itself: close it first
+        let done = app.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 8) {
+            done.tap()
+        }
+
         let searchTab = app.tabBars.buttons["Search"]
         XCTAssertTrue(searchTab.waitForExistence(timeout: 10))
         searchTab.tap()
