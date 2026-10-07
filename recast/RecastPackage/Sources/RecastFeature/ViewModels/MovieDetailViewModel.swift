@@ -10,6 +10,9 @@ final class MovieDetailViewModel {
     private(set) var crew: [CrewMember] = []
     private(set) var videos: [Video] = []
     private(set) var similar: [Movie] = []
+    private(set) var recommendations: [Movie] = []
+    /// Providers for every region, from the same request
+    private(set) var watchProviders: WatchProviderResponse?
     private(set) var isLoading = false
     private(set) var loadError: String?
     let account: MediaAccountModel
@@ -41,20 +44,17 @@ final class MovieDetailViewModel {
         loadError = nil
         defer { isLoading = false }
 
-        // Only the details are required; the other sections are dropped if they fail
-        async let detailsResponse: Movie = client.fetch(.movieDetails(id))
-        async let creditsResponse: Credits? = try? client.fetch(.movieCredits(id))
-        async let videosResponse: VideoResponse? = try? client.fetch(.movieVideos(id))
-        async let similarResponse: TMDBResponse<Movie>? = try? client.fetch(.similarMovies(id))
-
+        // One request returns the details and every section (append_to_response); a missing
+        // or malformed section just leaves that part of the page out
         do {
-            let details = try await detailsResponse
-            let (credits, videoResponse, similarMovies) = await (creditsResponse, videosResponse, similarResponse)
-            movie = details
-            cast = credits?.cast ?? []
-            crew = credits?.crew ?? []
-            videos = Video.sortedForDisplay(videoResponse?.results ?? [])
-            similar = similarMovies?.results ?? []
+            let bundle: MovieDetailsBundle = try await client.fetch(.movieDetails(id))
+            movie = bundle.movie
+            cast = bundle.credits?.cast ?? []
+            crew = bundle.credits?.crew ?? []
+            videos = Video.sortedForDisplay(bundle.videos?.results ?? [])
+            similar = bundle.similar?.results ?? []
+            recommendations = bundle.recommendations?.results ?? []
+            watchProviders = bundle.watchProviders
         } catch {
             if !error.isCancellation {
                 loadError = error.localizedDescription

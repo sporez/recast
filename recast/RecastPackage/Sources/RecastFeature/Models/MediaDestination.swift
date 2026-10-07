@@ -101,10 +101,10 @@ struct MediaDestinationView: View {
 
     var body: some View {
         switch destination {
-        case .movie(let id, _):
-            MovieDetailView(id: id)
-        case .tv(let id, _):
-            TVDetailView(id: id)
+        case .movie(let id, let preview):
+            MovieDetailView(id: id, preview: preview)
+        case .tv(let id, let preview):
+            TVDetailView(id: id, preview: preview)
         case .person(let id, let context):
             PersonDetailView(id: id, context: context)
         }

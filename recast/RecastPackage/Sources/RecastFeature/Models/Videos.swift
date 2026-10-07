@@ -1,8 +1,15 @@
 import Foundation
 
 struct VideoResponse: Codable, Sendable {
-    let id: Int
+    /// Absent when the videos come appended to a details response
+    let id: Int?
     let results: [Video]
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(Int.self, forKey: .id)
+        results = try c.decodeIfPresent(LossyArray<Video>.self, forKey: .results)?.elements ?? []
+    }
 }
 
 struct Video: Codable, Identifiable, Sendable {

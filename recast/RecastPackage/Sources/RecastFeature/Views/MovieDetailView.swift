@@ -9,8 +9,12 @@ struct MovieDetailView: View {
     @State private var showWatchProviders = false
     @State private var showLoginSheet = false
     
-    init(id: Int) {
+    /// The tapped card's title and artwork, shown while the details load
+    let preview: MediaPreview?
+
+    init(id: Int, preview: MediaPreview? = nil) {
         self.id = id
+        self.preview = preview
         _viewModel = State(initialValue: MovieDetailViewModel(id: id))
     }
     
@@ -94,13 +98,16 @@ struct MovieDetailView: View {
                         }
                     }
                     .padding(.horizontal)
-                } else if viewModel.isLoading {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, minHeight: 300)
                 } else if let error = viewModel.loadError {
                     DetailLoadErrorView(message: error) {
                         Task { await viewModel.load() }
                     }
+                } else {
+                    if let preview {
+                        DetailHeaderView(preview: preview)
+                    }
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: preview == nil ? 300 : 120)
                 }
             }
             .padding(.bottom, 40)

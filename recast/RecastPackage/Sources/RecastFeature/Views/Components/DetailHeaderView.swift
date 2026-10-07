@@ -9,6 +9,8 @@ struct DetailHeaderView: View {
     let releaseDate: String?
     let runtimeOrSeasons: String?
     let genres: [Genre]?
+    /// False while showing only the tapped card's preview, before the score is known
+    var showsScore = true
     
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -70,14 +72,16 @@ struct DetailHeaderView: View {
                             .foregroundStyle(.primary)
                         
                         HStack {
-                            switch ScoreDisplay(voteAverage: voteAverage, voteCount: voteCount) {
-                            case .rated(let score):
-                                CircularRatingView(rating: score)
-                                    .frame(width: 40, height: 40)
-                            case .unrated:
-                                Text("No ratings yet")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                            if showsScore {
+                                switch ScoreDisplay(voteAverage: voteAverage, voteCount: voteCount) {
+                                case .rated(let score):
+                                    CircularRatingView(rating: score)
+                                        .frame(width: 40, height: 40)
+                                case .unrated:
+                                    Text("No ratings yet")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             
                             VStack(alignment: .leading) {
@@ -139,5 +143,14 @@ struct CircularRatingView: View {
         if rating >= 7.0 { return .green }
         if rating >= 4.0 { return .yellow }
         return .red
+    }
+}
+
+extension DetailHeaderView {
+    /// The header drawn from a tapped card while the full details load.
+    init(preview: MediaPreview) {
+        self.init(title: preview.title, backdropPath: preview.backdropPath, posterPath: preview.posterPath,
+                  voteAverage: 0, voteCount: 0, releaseDate: preview.date, runtimeOrSeasons: nil,
+                  genres: nil, showsScore: false)
     }
 }

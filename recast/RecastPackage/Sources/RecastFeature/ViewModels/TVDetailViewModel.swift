@@ -10,6 +10,9 @@ final class TVDetailViewModel {
     private(set) var crew: [CrewMember] = []
     private(set) var videos: [Video] = []
     private(set) var similar: [TVShow] = []
+    private(set) var recommendations: [TVShow] = []
+    /// Providers for every region, from the same request
+    private(set) var watchProviders: WatchProviderResponse?
     private(set) var isLoading = false
     private(set) var loadError: String?
     let account: MediaAccountModel
@@ -41,23 +44,19 @@ final class TVDetailViewModel {
         loadError = nil
         defer { isLoading = false }
 
-        // Only the details are required; the other sections are dropped if they fail
-        async let detailsResponse: TVShow = client.fetch(.tvDetails(id))
-        async let creditsResponse: Credits? = try? client.fetch(.tvAggregateCredits(id))
-        async let videosResponse: VideoResponse? = try? client.fetch(.tvVideos(id))
-        async let similarResponse: TMDBResponse<TVShow>? = try? client.fetch(.similarTV(id))
-        async let externalIdsResponse: ExternalIds? = try? client.fetch(.tvExternalIds(id))
-
+        // One request returns the details and every section (append_to_response); a missing
+        // or malformed section just leaves that part of the page out
         do {
-            var details = try await detailsResponse
-            let (credits, videoResponse, similarShows, externalIds) =
-                await (creditsResponse, videosResponse, similarResponse, externalIdsResponse)
-            details.imdbId = externalIds?.imdbId
+            let bundle: TVDetailsBundle = try await client.fetch(.tvDetails(id))
+            var details = bundle.show
+            details.imdbId = bundle.externalIds?.imdbId
             show = details
-            cast = credits?.cast ?? []
-            crew = credits?.crew ?? []
-            videos = Video.sortedForDisplay(videoResponse?.results ?? [])
-            similar = similarShows?.results ?? []
+            cast = bundle.credits?.cast ?? []
+            crew = bundle.credits?.crew ?? []
+            videos = Video.sortedForDisplay(bundle.videos?.results ?? [])
+            similar = bundle.similar?.results ?? []
+            recommendations = bundle.recommendations?.results ?? []
+            watchProviders = bundle.watchProviders
         } catch {
             if !error.isCancellation {
                 loadError = error.localizedDescription

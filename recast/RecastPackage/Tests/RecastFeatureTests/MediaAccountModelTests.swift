@@ -124,15 +124,37 @@ struct MediaAccountModelTests {
 @MainActor
 @Suite("Detail loading")
 struct DetailViewModelTests {
-    @Test func optionalSectionFailuresDontBlockDetails() async {
-        let client = StubTMDBClient { _, endpoint in
-            switch endpoint {
-            case .movieDetails: return JSON.movie(1, title: "Main")
-            case .similarMovies: return JSON.page([JSON.movie(2)])
-            default: throw StubError()
-            }
-        }
+    @Test("A title page loads in one request with every section")
+    func titlePageLoadsInOneRequest() async throws {
+        let json = #"""
+        {"id": 1, "title": "Main", "vote_average": 7.6, "vote_count": 21000,
+         "credits": {"cast": [{"id": 10, "name": "Chris Hemsworth", "character": "Thor"}],
+                     "crew": [{"id": 11, "name": "Taika Waititi", "job": "Director", "department": "Directing"}]},
+         "videos": {"results": [{"id": "v", "key": "k", "name": "Trailer", "site": "YouTube", "type": "Trailer"}]},
+         "recommendations": {"page": 1, "results": [\#(JSON.movie(3))], "total_pages": 1, "total_results": 1},
+         "similar": {"page": 1, "results": [\#(JSON.movie(2))], "total_pages": 1, "total_results": 1},
+         "watch/providers": {"results": {"US": {"link": "https://x", "flatrate": [{"provider_id": 337, "provider_name": "Disney Plus", "display_priority": 1}]}}}}
+        """#
+        let client = StubTMDBClient { _, _ in json }
         let viewModel = MovieDetailViewModel(id: 1, client: client)
+
+        await viewModel.load()
+
+        #expect(client.calls("GET").count == 1)
+        #expect(viewModel.movie?.title == "Main")
+        #expect(viewModel.cast.map(\.name) == ["Chris Hemsworth"])
+        #expect(viewModel.crew.directors.map(\.name) == ["Taika Waititi"])
+        #expect(viewModel.videos.map(\.key) == ["k"])
+        #expect(viewModel.recommendations.map(\.id) == [3])
+        #expect(viewModel.similar.map(\.id) == [2])
+        #expect(viewModel.watchProviders?.results["US"]?.flatrate?.first?.providerName == "Disney Plus")
+        #expect(viewModel.loadError == nil)
+    }
+
+    @Test("A malformed or missing section leaves the rest of the page")
+    func malformedSectionDoesntBlockDetails() async {
+        let json = #"{"id": 1, "title": "Main", "credits": {"cast": "not a list"}, "similar": {"results": [\#(JSON.movie(2))]}}"#
+        let viewModel = MovieDetailViewModel(id: 1, client: StubTMDBClient { _, _ in json })
 
         await viewModel.load()
 
@@ -142,14 +164,23 @@ struct DetailViewModelTests {
         #expect(viewModel.loadError == nil)
     }
 
+    @Test("The bundle survives the response cache round trip")
+    func bundleRoundTrip() throws {
+        let json = #"{"id": 5, "name": "Friends", "aggregate_credits": {"cast": [{"id": 1, "name": "Jennifer Aniston", "total_episode_count": 236, "roles": [{"character": "Rachel Green", "episode_count": 236}]}]}, "external_ids": {"imdb_id": "tt0108778"}}"#
+        let bundle = try JSONDecoder().decode(TVDetailsBundle.self, from: Data(json.utf8))
+        let decoded = try JSONDecoder().decode(TVDetailsBundle.self, from: JSONEncoder().encode(bundle))
+        #expect(decoded.show.name == "Friends")
+        #expect(decoded.credits?.cast.first?.episodeCount == 236)
+        #expect(decoded.externalIds?.imdbId == "tt0108778")
+    }
+
     @Test func detailFailureShowsErrorAndRetrySucceeds() async {
         let shouldFail = Mutex(true)
         let client = StubTMDBClient { _, endpoint in
             if case .tvDetails = endpoint {
                 if shouldFail.withLock({ $0 }) { throw StubError() }
-                return JSON.show(3, name: "Series")
+                return #"{"id": 3, "name": "Series", "external_ids": {"imdb_id": "tt123"}}"#
             }
-            if case .tvExternalIds = endpoint { return #"{"imdb_id": "tt123"}"# }
             throw StubError()
         }
         let viewModel = TVDetailViewModel(id: 3, client: client)

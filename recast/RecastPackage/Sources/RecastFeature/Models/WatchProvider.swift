@@ -1,7 +1,8 @@
 import Foundation
 
 struct WatchProviderResponse: Codable, Sendable {
-    let id: Int
+    /// Absent when the providers come appended to a details response
+    let id: Int?
     let results: [String: WatchProviderResult]
 }
 

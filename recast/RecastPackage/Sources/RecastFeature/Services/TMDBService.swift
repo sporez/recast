@@ -23,12 +23,6 @@ enum TMDBEndpoint: Hashable, Sendable {
     case searchPeople(String)
     case movieGenres
     case tvGenres
-    case movieCredits(Int)
-    case tvCredits(Int)
-    case tvAggregateCredits(Int)
-    case tvExternalIds(Int)
-    case movieVideos(Int)
-    case tvVideos(Int)
     case similarMovies(Int)
     case similarTV(Int)
     case movieRecommendations(Int)
@@ -90,12 +84,6 @@ enum TMDBEndpoint: Hashable, Sendable {
         case .searchPeople: return "/search/person"
         case .movieGenres: return "/genre/movie/list"
         case .tvGenres: return "/genre/tv/list"
-        case .movieCredits(let id): return "/movie/\(id)/credits"
-        case .tvCredits(let id): return "/tv/\(id)/credits"
-        case .tvAggregateCredits(let id): return "/tv/\(id)/aggregate_credits"
-        case .tvExternalIds(let id): return "/tv/\(id)/external_ids"
-        case .movieVideos(let id): return "/movie/\(id)/videos"
-        case .tvVideos(let id): return "/tv/\(id)/videos"
         case .similarMovies(let id): return "/movie/\(id)/similar"
         case .similarTV(let id): return "/tv/\(id)/similar"
         case .movieRecommendations(let id): return "/movie/\(id)/recommendations"
@@ -140,6 +128,13 @@ enum TMDBEndpoint: Hashable, Sendable {
             return base.queryItems.filter { $0.name != "page" } + [URLQueryItem(name: "page", value: "\(page)")]
         case .search(let query), .searchMovies(let query), .searchTV(let query), .searchPeople(let query):
             return [URLQueryItem(name: "query", value: query)]
+        case .movieDetails:
+            // Everything a title page shows, in one request
+            return [URLQueryItem(name: "append_to_response",
+                                 value: "credits,videos,recommendations,similar,watch/providers,release_dates,external_ids")]
+        case .tvDetails:
+            return [URLQueryItem(name: "append_to_response",
+                                 value: "aggregate_credits,videos,recommendations,similar,watch/providers,content_ratings,external_ids")]
         case .discoverMovies(let releaseDateGte, let releaseDateLte, let sortBy, let voteCountGte, let popularityGte):
             var items: [URLQueryItem] = []
             if let gte = releaseDateGte { items.append(URLQueryItem(name: "primary_release_date.gte", value: gte)) }

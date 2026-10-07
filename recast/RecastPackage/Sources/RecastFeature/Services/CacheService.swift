@@ -46,10 +46,6 @@ struct CacheConfiguration: Codable, Sendable {
             return discoverTTL
         case .movieDetails, .tvDetails, .tvSeasonDetails, .personDetails:
             return detailsTTL
-        case .movieCredits, .tvCredits, .tvAggregateCredits, .tvExternalIds:
-            return detailsTTL
-        case .movieVideos, .tvVideos:
-            return detailsTTL
         case .similarMovies, .similarTV, .movieRecommendations, .tvRecommendations:
             return discoverTTL
         case .watchProviders:
