@@ -29,14 +29,11 @@ struct MovieDetailView: View {
                         genres: movie.genres
                     )
                     
-                    InlineRatingView(
-                        rating: viewModel.account.userRating,
-                        onRate: { val in Task { await viewModel.account.rate(value: val) } },
-                        onDelete: { Task { await viewModel.account.deleteRating() } },
-                        onLoginRequired: { showLoginSheet = true }
-                    )
-                    .padding(.horizontal)
-                    .padding(.top, -12) // Pull it closer to the header
+                    if AuthManager.shared.isAuthenticated {
+                        YourRatingRow(account: viewModel.account)
+                            .padding(.horizontal)
+                            .padding(.top, -12) // Pull it closer to the header
+                    }
                     
                     VStack(alignment: .leading, spacing: 24) {
                         // Tagline

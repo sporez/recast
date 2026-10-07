@@ -101,6 +101,17 @@ struct MediaAccountModelTests {
         #expect(client.invalidations == 2)
     }
 
+    @Test("A half-point rating is kept exactly, and rating never deletes")
+    func halfPointRatingIsKept() async {
+        let client = StubTMDBClient { _, _ in JSON.ok }
+        let model = makeModel(client)
+        await model.rate(value: 7.5)
+        #expect(model.userRating == 7.5)
+        await model.rate(value: 7.5)
+        #expect(model.userRating == 7.5)
+        #expect(client.calls("DELETE").isEmpty)
+    }
+
     @Test func ratingFailureRestoresPreviousRating() async {
         let client = StubTMDBClient { _, _ in throw StubError() }
         let model = makeModel(client)

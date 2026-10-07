@@ -31,14 +31,11 @@ struct TVDetailView: View {
                         genres: show.genres
                     )
                     
-                    InlineRatingView(
-                        rating: viewModel.account.userRating,
-                        onRate: { val in Task { await viewModel.account.rate(value: val) } },
-                        onDelete: { Task { await viewModel.account.deleteRating() } },
-                        onLoginRequired: { showLoginSheet = true }
-                    )
-                    .padding(.horizontal)
-                    .padding(.top, -12)
+                    if AuthManager.shared.isAuthenticated {
+                        YourRatingRow(account: viewModel.account)
+                            .padding(.horizontal)
+                            .padding(.top, -12) // Pull it closer to the header
+                    }
                     
                     VStack(alignment: .leading, spacing: 24) {
                         if let tagline = show.tagline, !tagline.isEmpty {
