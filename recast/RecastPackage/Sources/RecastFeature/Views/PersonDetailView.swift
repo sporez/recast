@@ -102,6 +102,7 @@ struct PersonDetailView: View {
                                                         Color.gray.opacity(0.3)
                                                     }
                                                     .frame(width: 100, height: 150)
+                                                    .background(.quaternary)
                                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                                                 } else {
                                                     Rectangle()
