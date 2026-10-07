@@ -159,6 +159,9 @@ struct PersonDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await viewModel.load()
+            if let person = viewModel.person {
+                RecentHistoryStore.shared.recordView(RecentItem(kind: .person, itemID: person.id, title: person.name, imagePath: person.profilePath))
+            }
         }
     }
 }

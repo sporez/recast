@@ -179,6 +179,9 @@ struct TVDetailView: View {
         }
         .task {
             await viewModel.load()
+            if let show = viewModel.show {
+                RecentHistoryStore.shared.recordView(RecentItem(kind: .tv, itemID: show.id, title: show.name, imagePath: show.posterPath))
+            }
         }
         .accountToasts(viewModel.account)
     }

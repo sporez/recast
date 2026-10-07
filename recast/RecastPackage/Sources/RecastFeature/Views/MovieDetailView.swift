@@ -136,6 +136,9 @@ struct MovieDetailView: View {
         }
         .task {
             await viewModel.load()
+            if let movie = viewModel.movie {
+                RecentHistoryStore.shared.recordView(RecentItem(kind: .movie, itemID: movie.id, title: movie.title, imagePath: movie.posterPath))
+            }
         }
         .accountToasts(viewModel.account)
     }
