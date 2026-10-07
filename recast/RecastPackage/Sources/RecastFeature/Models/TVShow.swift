@@ -96,6 +96,31 @@ struct Season: Codable, Identifiable, Sendable {
     }
 }
 
+extension TVShow {
+    /// Still making new episodes, so the newest season is the likely one to open.
+    var isOngoing: Bool {
+        status == "Returning Series" || status == "In Production"
+    }
+}
+
+extension [Season] {
+    /// Regular seasons in order, with Specials (season 0) last instead of first.
+    var displayOrder: [Season] {
+        filter { $0.seasonNumber > 0 }.sorted { $0.seasonNumber < $1.seasonNumber }
+            + filter { $0.seasonNumber <= 0 }
+    }
+
+    /// The newest regular season that has started airing.
+    func latestAired(asOf today: Date = Date()) -> Season? {
+        filter { season in
+            guard season.seasonNumber > 0,
+                  let airDate = season.airDate.flatMap({ DateUtils.inputFormatter.date(from: $0) }) else { return false }
+            return airDate <= today
+        }
+        .max { $0.seasonNumber < $1.seasonNumber }
+    }
+}
+
 struct Episode: Codable, Identifiable, Sendable {
     let id: Int
     let name: String

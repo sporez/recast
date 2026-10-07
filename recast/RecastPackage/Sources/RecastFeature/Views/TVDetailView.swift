@@ -8,6 +8,8 @@ struct TVDetailView: View {
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
     @State private var showLoginSheet = false
+    /// Season the strip is scrolled to; ongoing shows start at the newest aired season
+    @State private var seasonScrollID: Int?
     
     init(id: Int) {
         self.id = id
@@ -82,7 +84,7 @@ struct TVDetailView: View {
                                     .font(.headline)
                                 ScrollView(.horizontal, showsIndicators: false) {
                                     LazyHStack(spacing: 16) {
-                                        ForEach(seasons) { season in
+                                        ForEach(seasons.displayOrder) { season in
                                             NavigationLink(destination: SeasonDetailView(seriesId: show.id, seasonNumber: season.seasonNumber, seriesTitle: show.name)) {
                                                 VStack {
                                                     CachedAsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { image in
@@ -113,8 +115,15 @@ struct TVDetailView: View {
                                         }
                                     }
                                     .padding(.horizontal) // Line up with the heading, like the cast row
+                                    .scrollTargetLayout()
                                 }
+                                .scrollPosition(id: $seasonScrollID, anchor: .leading)
                                 .padding(.horizontal, -16) // Expand scroll
+                                .onAppear {
+                                    if show.isOngoing, seasonScrollID == nil {
+                                        seasonScrollID = seasons.latestAired()?.id
+                                    }
+                                }
                             }
                         }
                         
