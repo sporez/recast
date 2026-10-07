@@ -112,6 +112,7 @@ struct TVDetailView: View {
                                             .accessibilityIdentifier("season.card")
                                         }
                                     }
+                                    .padding(.horizontal) // Line up with the heading, like the cast row
                                 }
                                 .padding(.horizontal, -16) // Expand scroll
                             }
