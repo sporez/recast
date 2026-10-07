@@ -171,12 +171,13 @@ struct OverviewSection: View {
 
 struct TrailerButton: View {
     let video: Video?
-    @Binding var selectedURL: URL?
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         if let url = video?.youtubeURL {
             Button {
-                selectedURL = url
+                // Opens in the YouTube app when it's installed, otherwise Safari
+                openURL(url)
             } label: {
                 HStack {
                     Image(systemName: "play.circle.fill")

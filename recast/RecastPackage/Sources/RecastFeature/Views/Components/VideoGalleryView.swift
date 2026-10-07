@@ -2,7 +2,7 @@ import SwiftUI
 
 struct VideoGalleryView: View {
     let videos: [Video]
-    @Binding var selectedVideoURL: URL?
+    @Environment(\.openURL) private var openURL
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -15,7 +15,10 @@ struct VideoGalleryView: View {
                 LazyHStack(spacing: 16) {
                     ForEach(videos) { video in
                         Button {
-                            selectedVideoURL = video.youtubeURL
+                            // Opens in the YouTube app when it's installed, otherwise Safari
+                            if let url = video.youtubeURL {
+                                openURL(url)
+                            }
                         } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 ZStack {

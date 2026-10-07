@@ -58,10 +58,10 @@ struct TVDetailView: View {
                         
                         OverviewSection(text: show.overview, isHidden: settings.spoilers.hideSummaries)
                         
-                        TrailerButton(video: viewModel.bestTrailer, selectedURL: $safariURL)
+                        TrailerButton(video: viewModel.bestTrailer)
                         
-                        if !viewModel.videos.isEmpty {
-                            VideoGalleryView(videos: viewModel.videos, selectedVideoURL: $safariURL)
+                        if !viewModel.galleryVideos.isEmpty {
+                            VideoGalleryView(videos: viewModel.galleryVideos)
                                 .padding(.horizontal, -16)
                         }
                         

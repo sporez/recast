@@ -31,6 +31,11 @@ final class TVDetailViewModel {
         videos.first
     }
 
+    /// Videos for the gallery, without the one the Watch Trailer button already plays.
+    var galleryVideos: [Video] {
+        Array(videos.dropFirst())
+    }
+
     /// Loads details once; account state refreshes on every call (e.g. returning to the screen).
     func load() async {
         if show == nil {

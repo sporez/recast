@@ -196,6 +196,15 @@ struct DetailViewModelTests {
         #expect(viewModel.loadError == nil)
     }
 
+    @Test("The gallery leaves out the trailer the Watch Trailer button plays")
+    func galleryExcludesTrailer() async {
+        let json = #"{"id": 1, "title": "Main", "videos": {"results": [{"id": "t", "key": "t", "name": "Official Trailer", "site": "YouTube", "type": "Trailer", "official": true}, {"id": "c", "key": "c", "name": "Clip", "site": "YouTube", "type": "Clip"}]}}"#
+        let viewModel = MovieDetailViewModel(id: 1, client: StubTMDBClient { _, _ in json })
+        await viewModel.load()
+        #expect(viewModel.bestTrailer?.id == "t")
+        #expect(viewModel.galleryVideos.map(\.id) == ["c"])
+    }
+
     @Test func videosSortTrailersFirst() {
         let videos = [
             Video(id: "a", key: "a", name: "Clip", site: "YouTube", type: "Clip", official: true, publishedAt: nil),
