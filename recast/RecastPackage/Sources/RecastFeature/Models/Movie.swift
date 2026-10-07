@@ -22,6 +22,9 @@ struct Movie: MediaItem, Codable, Identifiable, Sendable {
     let revenue: Int?
     let imdbId: String?
     let homepage: String?
+    let belongsToCollection: CollectionSummary?
+    let originalLanguage: String?
+    let productionCompanies: [Company]?
     
     var titleOrName: String { title }
     var releaseDateOrFirstAirDate: String? { releaseDate }
@@ -38,6 +41,9 @@ struct Movie: MediaItem, Codable, Identifiable, Sendable {
         case runtime, genres, status, tagline, budget, revenue
         case imdbId = "imdb_id"
         case homepage
+        case belongsToCollection = "belongs_to_collection"
+        case originalLanguage = "original_language"
+        case productionCompanies = "production_companies"
     }
 }
 
@@ -64,6 +70,9 @@ extension Movie {
         revenue = try c.decodeIfPresent(Int.self, forKey: .revenue)
         imdbId = try c.decodeIfPresent(String.self, forKey: .imdbId)
         homepage = try c.decodeIfPresent(String.self, forKey: .homepage)
+        belongsToCollection = try? c.decodeIfPresent(CollectionSummary.self, forKey: .belongsToCollection)
+        originalLanguage = try c.decodeIfPresent(String.self, forKey: .originalLanguage)
+        productionCompanies = try c.decodeIfPresent(LossyArray<Company>.self, forKey: .productionCompanies)?.elements
     }
 }
 
@@ -78,5 +87,81 @@ struct GenreListResponse: Codable, Sendable {
 
     var namesByID: [Int: String] {
         Dictionary(genres.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    }
+}
+
+/// The franchise a movie belongs to, e.g. "Thor Collection".
+struct CollectionSummary: Codable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+    let posterPath: String?
+    let backdropPath: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case posterPath = "poster_path"
+        case backdropPath = "backdrop_path"
+    }
+}
+
+/// A production company.
+struct Company: Codable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+}
+
+/// A movie's release dates and certifications by country.
+struct ReleaseDatesResponse: Codable, Sendable {
+    struct Country: Codable, Sendable {
+        let country: String
+        let releaseDates: [Release]
+
+        enum CodingKeys: String, CodingKey {
+            case country = "iso_3166_1"
+            case releaseDates = "release_dates"
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            country = try c.decode(String.self, forKey: .country)
+            releaseDates = try c.decodeIfPresent(LossyArray<Release>.self, forKey: .releaseDates)?.elements ?? []
+        }
+    }
+
+    struct Release: Codable, Sendable {
+        let certification: String?
+        let releaseDate: String?
+        /// 1 premiere, 2 limited theatrical, 3 theatrical, 4 digital, 5 physical, 6 TV
+        let type: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case certification, type
+            case releaseDate = "release_date"
+        }
+    }
+
+    let results: [Country]
+
+    enum CodingKeys: String, CodingKey {
+        case results
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        results = try c.decodeIfPresent(LossyArray<Country>.self, forKey: .results)?.elements ?? []
+    }
+
+    /// The certification (e.g. "PG-13") for a country, preferring the theatrical release,
+    /// falling back to the US; nil when neither has one.
+    func certification(for region: String) -> String? {
+        for country in [region, "US"] {
+            let releases = results.first { $0.country == country }?.releaseDates ?? []
+            let rated = releases.filter { !($0.certification ?? "").isEmpty }
+            let preferred = rated.first { $0.type == 3 } ?? rated.first
+            if let certification = preferred?.certification {
+                return certification
+            }
+        }
+        return nil
     }
 }

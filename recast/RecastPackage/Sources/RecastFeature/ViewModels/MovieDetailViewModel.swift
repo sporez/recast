@@ -13,6 +13,10 @@ final class MovieDetailViewModel {
     private(set) var recommendations: [Movie] = []
     /// Providers for every region, from the same request
     private(set) var watchProviders: WatchProviderResponse?
+    /// Certification for the device's region, e.g. "PG-13"
+    private(set) var certification: String?
+    /// Release dates by country, for the local release date (7.3)
+    private(set) var releaseDates: ReleaseDatesResponse?
     private(set) var isLoading = false
     private(set) var loadError: String?
     let account: MediaAccountModel
@@ -55,6 +59,8 @@ final class MovieDetailViewModel {
             similar = bundle.similar?.results ?? []
             recommendations = bundle.recommendations?.results ?? []
             watchProviders = bundle.watchProviders
+            releaseDates = bundle.releaseDates
+            certification = bundle.releaseDates?.certification(for: WatchProvidersViewModel.currentRegion)
         } catch {
             if !error.isCancellation {
                 loadError = error.localizedDescription
