@@ -42,14 +42,12 @@ struct MediaListMenu: View {
                 }
             } label: {
                 Image(systemName: account.isInAnyList ? "checkmark.circle.fill" : "plus.circle")
-                    .foregroundStyle(.white)
             }
             .accessibilityLabel(account.isInAnyList ? "Saved to your lists" : "Add to a list")
             .accessibilityIdentifier("detail.save")
         } else {
             Button(action: onLoginRequired) {
                 Image(systemName: "plus.circle")
-                    .foregroundStyle(.white)
             }
             .accessibilityLabel("Sign in to add to lists")
             .accessibilityIdentifier("detail.save")
@@ -253,7 +251,6 @@ struct ExternalLinksMenu: View {
             }
         } label: {
             Image(systemName: "ellipsis.circle")
-                .foregroundStyle(.white)
         }
         .accessibilityLabel("More")
         .accessibilityIdentifier("detail.more")
