@@ -15,8 +15,6 @@ struct PosterCard: View {
 
     @State private var showAddToList = false
     @State private var showLoginSheet = false
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .caption2) private var badgeFontSize: CGFloat = 8
     @ScaledMetric(relativeTo: .footnote) private var textAreaHeight: CGFloat = 60
     @ScaledMetric(relativeTo: .footnote) private var compactTextAreaHeight: CGFloat = 50
 
@@ -58,36 +56,15 @@ struct PosterCard: View {
                 
                 // Title & Rating
                 VStack(alignment: .leading, spacing: 2) {
-                    // At accessibility text sizes the badge moves below the title so the title stays readable
-                    let titleLayout = dynamicTypeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                        : AnyLayout(HStackLayout(alignment: .top, spacing: 4))
-                    titleLayout {
-                        Text(title)
-                            .font(.footnote.weight(.medium))
-                            .lineLimit(subtitle != nil || showRating ? 2 : 3)
-                            .multilineTextAlignment(.leading)
-                            .foregroundStyle(.primary)
-                        
-                        if showMediaType {
-                            if !dynamicTypeSize.isAccessibilitySize {
-                                Spacer(minLength: 0)
-                            }
-                            Text(type == .movie ? "MOVIE" : "TV")
-                                .font(.system(size: badgeFontSize, weight: .bold))
-                                .lineLimit(1)
-                                .fixedSize()
-                                .padding(.horizontal, 4)
-                                .padding(.vertical, 2)
-                                .background(Color.secondary.opacity(0.2))
-                                .foregroundStyle(.secondary)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                                .padding(.top, 1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    
-                    if let subtitle = subtitle {
+                    // The title gets the full card width; mixed lists name the type in the subtitle
+                    Text(title)
+                        .font(.footnote.weight(.medium))
+                        .lineLimit(subtitleText != nil || showRating ? 2 : 3)
+                        .multilineTextAlignment(.leading)
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if let subtitle = subtitleText {
                         Text(subtitle)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -140,6 +117,17 @@ struct PosterCard: View {
 }
 
 extension PosterCard {
+    /// "Movie · 1994" in mixed lists, otherwise just the date.
+    nonisolated static func subtitleText(type: MediaType, subtitle: String?, showMediaType: Bool) -> String? {
+        let typeName: String? = showMediaType ? (type == .tv ? "TV" : "Movie") : nil
+        let parts = [typeName, subtitle].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    var subtitleText: String? {
+        Self.subtitleText(type: type, subtitle: subtitle, showMediaType: showMediaType)
+    }
+
     var accessibilityDescription: String {
         var parts = [title, type == .tv ? "TV show" : "Movie"]
         if let subtitle {
