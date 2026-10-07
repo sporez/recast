@@ -7,6 +7,7 @@ protocol TMDBClient: Sendable {
     func post<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T
     func delete<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T
     func delete<T: Codable & Sendable>(endpoint: TMDBEndpoint) async throws -> T
+    func put<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T
     func invalidateUserCache() async
 }
 

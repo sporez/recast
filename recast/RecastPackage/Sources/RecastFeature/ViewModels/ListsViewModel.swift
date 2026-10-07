@@ -36,6 +36,8 @@ final class ListsViewModel {
     private(set) var allLists: [ListSection] = []
     private(set) var isLoading = false
     private(set) var error: String?
+    /// A rename or delete failed; shown as an alert
+    var actionError: String?
 
     @ObservationIgnored private let client: any TMDBClient
     @ObservationIgnored private let sessionProvider: @MainActor () -> AccountSession?
@@ -150,6 +152,42 @@ final class ListsViewModel {
 
         allLists = sections
         error = failures.isEmpty ? nil : "Some lists couldn't be loaded."
+    }
+
+    // MARK: - Managing custom lists
+
+    /// Renames a custom list (needs list access). Returns whether it worked.
+    @discardableResult
+    func rename(_ list: TMDBList, to name: String) async -> Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != list.name else { return false }
+        do {
+            let _: StatusResponse = try await client.put(endpoint: .v4UpdateList(listId: list.id),
+                                                         body: UpdateListRequest(name: trimmed))
+            await client.invalidateUserCache()
+            await load(forceRefresh: true)
+            return true
+        } catch {
+            Log.data.error("Rename list failed: \(error.localizedDescription)")
+            actionError = "Couldn't rename \(list.name). \(error.localizedDescription)"
+            return false
+        }
+    }
+
+    /// Deletes a custom list for good (needs list access). Returns whether it worked.
+    @discardableResult
+    func delete(_ list: TMDBList) async -> Bool {
+        do {
+            let _: StatusResponse = try await client.delete(endpoint: .v4DeleteList(listId: list.id))
+            await client.invalidateUserCache()
+            allLists.removeAll { $0.id == ListType.custom(list).id }
+            await load(forceRefresh: true)
+            return true
+        } catch {
+            Log.data.error("Delete list failed: \(error.localizedDescription)")
+            actionError = "Couldn't delete \(list.name). \(error.localizedDescription)"
+            return false
+        }
     }
 
     /// Movies and TV shows from a pair of account endpoints. Each comes newest saved first;

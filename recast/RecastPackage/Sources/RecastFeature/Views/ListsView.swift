@@ -10,6 +10,12 @@ enum ListsNavigationDestination: Hashable {
 struct ListsView: View {
     @State private var viewModel = ListsViewModel()
     private var authManager = AuthManager.shared
+    @State private var showCreateList = false
+    @State private var showListAccessInfo = false
+    @State private var showAccount = false
+    @State private var listToRename: TMDBList?
+    @State private var renameText = ""
+    @State private var listToDelete: TMDBList?
 
     var body: some View {
         NavigationStack {
@@ -48,6 +54,76 @@ struct ListsView: View {
                 }
             }
             .navigationTitle("Lists")
+            .toolbar {
+                if authManager.isAuthenticated {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            requireListAccess { showCreateList = true }
+                        } label: {
+                            Image(systemName: "plus")
+                        }
+                        .accessibilityLabel("New List")
+                    }
+                }
+            }
+            .sheet(isPresented: $showCreateList) {
+                CreateListSheet { _ in
+                    Task { await viewModel.load(forceRefresh: true) }
+                }
+            }
+            .sheet(isPresented: $showAccount) {
+                AccountView()
+            }
+            .alert("Rename List", isPresented: Binding(
+                get: { listToRename != nil },
+                set: { if !$0 { listToRename = nil } }
+            )) {
+                TextField("Name", text: $renameText)
+                Button("Save") {
+                    if let list = listToRename {
+                        Task { await viewModel.rename(list, to: renameText) }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+            .confirmationDialog(
+                "Delete \(listToDelete?.name ?? "this list")?",
+                isPresented: Binding(
+                    get: { listToDelete != nil },
+                    set: { if !$0 { listToDelete = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Delete List", role: .destructive) {
+                    if let list = listToDelete {
+                        Task { await viewModel.delete(list) }
+                    }
+                }
+            } message: {
+                Text("This permanently deletes the list on TMDB.")
+            }
+            .alert("Couldn't Update List", isPresented: Binding(
+                get: { viewModel.actionError != nil },
+                set: { if !$0 { viewModel.actionError = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(viewModel.actionError ?? "")
+            }
+            .alert("Lists Need Access", isPresented: $showListAccessInfo) {
+                if TMDBConfig.v4AccessToken.isEmpty {
+                    Button("Open Account") { showAccount = true }
+                } else {
+                    Button("Authorize") { authManager.authorizeV4WriteAccess() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if TMDBConfig.v4AccessToken.isEmpty {
+                    Text("Creating and editing lists needs your TMDB access token (v4). Add it under API Configuration in Account.")
+                } else {
+                    Text("Allow Recast to create and edit your TMDB lists. You'll approve it on TMDB.")
+                }
+            }
             .authErrorAlert()
             // Re-runs when the signed-in account changes (the user loads shortly after launch)
             .task(id: authManager.currentUser?.id) {
@@ -91,7 +167,33 @@ struct ListsView: View {
             if !custom.isEmpty {
                 Section("My Lists") {
                     ForEach(custom) { section in
-                        ListRow(section: section)
+                        if case .custom(let list) = section.type {
+                            ListRow(section: section)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) {
+                                        requireListAccess { listToDelete = list }
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                    Button {
+                                        requireListAccess { startRenaming(list) }
+                                    } label: {
+                                        Label("Rename", systemImage: "pencil")
+                                    }
+                                }
+                                .contextMenu {
+                                    Button {
+                                        requireListAccess { startRenaming(list) }
+                                    } label: {
+                                        Label("Rename", systemImage: "pencil")
+                                    }
+                                    Button(role: .destructive) {
+                                        requireListAccess { listToDelete = list }
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                }
+                        }
                     }
                 }
             }
@@ -99,6 +201,20 @@ struct ListsView: View {
         .listStyle(.insetGrouped)
         .refreshable {
             await viewModel.load(forceRefresh: true)
+        }
+    }
+
+    private func startRenaming(_ list: TMDBList) {
+        renameText = list.name
+        listToRename = list
+    }
+
+    /// Creating, renaming and deleting lists use TMDB's v4 API, which needs list access.
+    private func requireListAccess(_ action: () -> Void) {
+        if authManager.hasV4WriteAccess {
+            action()
+        } else {
+            showListAccessInfo = true
         }
     }
 }

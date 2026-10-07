@@ -57,6 +57,7 @@ enum TMDBEndpoint: Hashable, Sendable {
     case v4ListItemStatus(listId: Int, mediaId: Int, mediaType: String)
     case v4CreateList
     case v4DeleteList(listId: Int)
+    case v4UpdateList(listId: Int)
     case configuration
     /// Any endpoint at a specific results page; build with `endpoint.page(_:)`
     indirect case paged(TMDBEndpoint, page: Int)
@@ -116,6 +117,7 @@ enum TMDBEndpoint: Hashable, Sendable {
         case .v4ListItemStatus(let listId, _, _): return "/4/list/\(listId)/item_status"
         case .v4CreateList: return "/4/list"
         case .v4DeleteList(let listId): return "/4/list/\(listId)"
+        case .v4UpdateList(let listId): return "/4/list/\(listId)"
         case .configuration: return "/configuration"
         }
     }
@@ -302,6 +304,11 @@ actor TMDBService {
 
     func delete<T: Codable & Sendable>(endpoint: TMDBEndpoint) async throws -> T {
         let data = try await perform(endpoint, method: "DELETE")
+        return try decode(data, for: endpoint)
+    }
+
+    func put<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
+        let data = try await perform(endpoint, method: "PUT", body: try JSONEncoder().encode(body))
         return try decode(data, for: endpoint)
     }
 
@@ -632,6 +639,17 @@ public struct CreateListRequest: Codable, Sendable {
         self.description = description
         self.iso639_1 = language
         self.isPublic = isPublic
+    }
+}
+
+/// Renames a v4 list (PUT /4/list/{id}).
+public struct UpdateListRequest: Codable, Sendable {
+    public let name: String
+    public let description: String?
+
+    public init(name: String, description: String? = nil) {
+        self.name = name
+        self.description = description
     }
 }
 

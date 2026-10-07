@@ -63,7 +63,7 @@ struct CacheConfiguration: Codable, Sendable {
         // Actions/Updates (Never cache)
         case .v3AddToList, .markFavorite, .addToWatchlist,
              .rateMovie, .rateTV, .accountStatesMovie, .accountStatesTV,
-             .v4UpdateItems, .v4RemoveItems, .v4ListItemStatus, .v4CreateList, .v4DeleteList:
+             .v4UpdateItems, .v4RemoveItems, .v4ListItemStatus, .v4CreateList, .v4DeleteList, .v4UpdateList:
             return 0
         }
     }
@@ -91,7 +91,7 @@ extension TMDBEndpoint {
              .accountLists, .v4AccountLists, .v4ListDetails, .v3ListDetails, .v4Favorites, .v4Watchlist,
              .v3AddToList, .markFavorite, .addToWatchlist, .rateMovie, .rateTV,
              .accountStatesMovie, .accountStatesTV,
-             .v4UpdateItems, .v4RemoveItems, .v4ListItemStatus, .v4CreateList, .v4DeleteList:
+             .v4UpdateItems, .v4RemoveItems, .v4ListItemStatus, .v4CreateList, .v4DeleteList, .v4UpdateList:
             return .user
         case .trendingMovies, .trendingTV, .popularMovies, .popularTV, .topRatedMovies, .topRatedTV,
              .nowPlayingMovies, .upcomingMovies, .onTheAirTV, .airingTodayTV, .discoverMovies, .discoverTV:

@@ -216,3 +216,50 @@ struct PersonCreditsTests {
         #expect(result.map(\.creditKey) == ["tv-2", "tv-1", "movie-1"])
     }
 }
+
+@MainActor
+@Suite("Managing lists")
+struct ListManagementTests {
+    let session = AccountSession(sessionId: "s", accountId: 1, v4AccountId: "abc")
+    let list = TMDBList(id: 8, name: "Neilsworrld", description: "", posterPath: nil, backdropPath: nil,
+                        itemCount: 2, averageRating: nil, runtime: nil, isPublic: false)
+
+    @Test("Rename sends a PUT to the list, clears cached lists and reloads")
+    func rename() async {
+        let client = StubTMDBClient { method, _ in method == "GET" ? JSON.page([]) : JSON.ok }
+        let session = self.session
+        let viewModel = ListsViewModel(client: client, sessionProvider: { session })
+
+        let renamed = await viewModel.rename(list, to: "  Weekend picks ")
+
+        #expect(renamed)
+        #expect(client.calls("PUT") == [.v4UpdateList(listId: 8)])
+        #expect(client.invalidations == 1)
+        #expect(!client.calls("GET").isEmpty)
+    }
+
+    @Test("Renaming to the same or an empty name does nothing")
+    func renameNoOp() async {
+        let client = StubTMDBClient { _, _ in JSON.ok }
+        let viewModel = ListsViewModel(client: client, sessionProvider: { nil })
+        #expect(await viewModel.rename(list, to: "Neilsworrld") == false)
+        #expect(await viewModel.rename(list, to: "   ") == false)
+        #expect(client.calls.isEmpty)
+    }
+
+    @Test func delete() async {
+        let client = StubTMDBClient { method, _ in method == "GET" ? JSON.page([]) : JSON.ok }
+        let session = self.session
+        let viewModel = ListsViewModel(client: client, sessionProvider: { session })
+        #expect(await viewModel.delete(list))
+        #expect(client.calls("DELETE") == [.v4DeleteList(listId: 8)])
+    }
+
+    @Test("A failed rename is reported")
+    func renameFailure() async {
+        let client = StubTMDBClient { _, _ in throw StubError() }
+        let viewModel = ListsViewModel(client: client, sessionProvider: { nil })
+        #expect(await viewModel.rename(list, to: "New") == false)
+        #expect(viewModel.actionError?.contains("Couldn't rename Neilsworrld") == true)
+    }
+}

@@ -52,6 +52,10 @@ final class StubTMDBClient: TMDBClient, @unchecked Sendable {
         try await respond("DELETE", endpoint)
     }
 
+    func put<T: Codable & Sendable, U: Encodable & Sendable>(endpoint: TMDBEndpoint, body: U) async throws -> T {
+        try await respond("PUT", endpoint)
+    }
+
     func invalidateUserCache() async {
         lock.withLock { recordedInvalidations += 1 }
     }

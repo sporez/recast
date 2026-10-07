@@ -4,11 +4,6 @@ struct AccountView: View {
     /// Opened because TMDB rejected the saved key
     let showsRejectedKeyNotice: Bool
     private var authManager = AuthManager.shared
-    @State private var customLists: [TMDBList] = []
-    @State private var isLoadingLists = false
-    @State private var showCreateListSheet = false
-    @State private var listToDelete: TMDBList?
-    @State private var showDeleteConfirmation = false
     @State private var apiKey: String = TMDBConfig.apiKey
     @State private var v4Token: String = TMDBConfig.v4AccessToken
     @Environment(\.dismiss) private var dismiss
@@ -91,43 +86,11 @@ struct AccountView: View {
                     }
                     .listRowBackground(Color.clear)
 
-                    // Custom Lists Section
+                    // Creating, renaming and deleting lists lives in the Lists tab
                     if authManager.hasV4WriteAccess {
                         Section {
-                            if isLoadingLists {
-                                HStack {
-                                    Spacer()
-                                    ProgressView()
-                                    Spacer()
-                                }
-                            } else if customLists.isEmpty {
-                                Text("No custom lists yet")
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                ForEach(customLists) { list in
-                                    NavigationLink {
-                                        ListDetailView(listId: list.id, title: list.name)
-                                    } label: {
-                                        HStack {
-                                            Image(systemName: "list.bullet")
-                                                .foregroundStyle(.blue)
-                                            VStack(alignment: .leading) {
-                                                Text(list.name)
-                                                Text(MediaFormat.itemCount(list.itemCount))
-                                                    .font(.caption)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                    }
-                                }
-                                .onDelete(perform: deleteList)
-                            }
-
-                            Button {
-                                showCreateListSheet = true
-                            } label: {
-                                Label("Create New List", systemImage: "plus.circle")
-                            }
+                            Label("Manage your lists from the Lists tab.", systemImage: "list.bullet")
+                                .foregroundStyle(.secondary)
                         } header: {
                             Text("My Lists")
                         }
@@ -228,83 +191,9 @@ struct AccountView: View {
             .interactiveDismissDisabled(apiKey.isEmpty)
             .authErrorAlert()
             .mediaDestinations()
-            .sheet(isPresented: $showCreateListSheet) {
-                CreateListSheet { newList in
-                    customLists.insert(newList, at: 0)
-                }
-                .presentationDetents([.medium])
-            }
-            .alert(
-                "Delete \(listToDelete?.name ?? "list")?",
-                isPresented: $showDeleteConfirmation
-            ) {
-                Button("Delete", role: .destructive) {
-                    if let list = listToDelete {
-                        Task { await performDelete(list) }
-                    }
-                }
-                Button("Cancel", role: .cancel) {
-                    listToDelete = nil
-                }
-            } message: {
-                Text("This will permanently delete this list and cannot be undone.")
-            }
-            .task {
-                await loadCustomLists()
-            }
-            .refreshable {
-                await loadCustomLists()
-            }
-            .onChange(of: authManager.hasV4WriteAccess) { _, hasAccess in
-                if hasAccess {
-                    Task {
-                        await loadCustomLists()
-                    }
-                }
-            }
         }
-    }
-
-    private func loadCustomLists() async {
-        // v4 API needs the v4 account ID, not the v3 user ID
-        guard let v4AccountId = authManager.v4AccountId else {
-            return
-        }
-
-        isLoadingLists = true
-
-        do {
-            let response: TMDBListResponse = try await TMDBService.shared.fetch(.v4AccountLists(accountId: v4AccountId))
-            customLists = response.results
-        } catch TMDBError.v4TokenExpired {
-            authManager.errorMessage = "Your list access has expired. Please re-authorize below."
-        } catch {
-            authManager.errorMessage = "Failed to load lists: \(error.localizedDescription)"
-        }
-
-        isLoadingLists = false
-    }
-
-    private func deleteList(at offsets: IndexSet) {
-        guard let index = offsets.first else { return }
-        listToDelete = customLists[index]
-        showDeleteConfirmation = true
-    }
-
-    private func performDelete(_ list: TMDBList) async {
-        do {
-            let _: StatusResponse = try await TMDBService.shared.delete(endpoint: .v4DeleteList(listId: list.id))
-            await TMDBService.shared.invalidateUserCache()
-            customLists.removeAll { $0.id == list.id }
-        } catch {
-            Log.data.error("Failed to delete list: \(error.localizedDescription)")
-            authManager.errorMessage = "Couldn't delete \(list.name). \(error.localizedDescription)"
-        }
-        listToDelete = nil
     }
 }
-
-// MARK: - Create List Sheet
 
 // MARK: - Account Lists View (for Favorites/Watchlist)
 
@@ -359,100 +248,5 @@ struct AccountListsView: View {
         default:
             return .popularMovies
         }
-    }
-}
-
-// MARK: - Create List Sheet
-
-struct CreateListSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var listName = ""
-    @State private var listDescription = ""
-    @State private var isPublic = false
-    @State private var isCreating = false
-    @State private var errorMessage: String?
-
-    let onCreated: (TMDBList) -> Void
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("List Name", text: $listName)
-                    TextField("Description (optional)", text: $listDescription, axis: .vertical)
-                        .lineLimit(3...6)
-                }
-
-                Section {
-                    Toggle("Public List", isOn: $isPublic)
-                } footer: {
-                    Text("Public lists can be viewed by anyone on TMDB.")
-                }
-
-                if let error = errorMessage {
-                    Section {
-                        Text(error)
-                            .foregroundStyle(.red)
-                    }
-                }
-            }
-            .navigationTitle("New List")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") {
-                        Task { await createList() }
-                    }
-                    .disabled(listName.trimmingCharacters(in: .whitespaces).isEmpty || isCreating)
-                }
-            }
-            .interactiveDismissDisabled(isCreating)
-        }
-    }
-
-    private func createList() async {
-        isCreating = true
-        errorMessage = nil
-
-        do {
-            let request = CreateListRequest(
-                name: listName.trimmingCharacters(in: .whitespaces),
-                description: listDescription.trimmingCharacters(in: .whitespaces),
-                isPublic: isPublic
-            )
-
-            let response: CreateListResponse = try await TMDBService.shared.post(
-                endpoint: .v4CreateList,
-                body: request
-            )
-
-            if response.success, let listId = response.id {
-                let newList = TMDBList(
-                    id: listId,
-                    name: listName,
-                    description: listDescription,
-                    posterPath: nil,
-                    backdropPath: nil,
-                    itemCount: 0,
-                    averageRating: nil,
-                    runtime: nil,
-                    isPublic: isPublic
-                )
-                await TMDBService.shared.invalidateUserCache()
-                onCreated(newList)
-                dismiss()
-            } else {
-                errorMessage = response.statusMessage
-            }
-        } catch {
-            errorMessage = "Failed to create list: \(error.localizedDescription)"
-        }
-
-        isCreating = false
     }
 }
