@@ -23,6 +23,7 @@ enum TMDBEndpoint: Hashable, Sendable {
     case searchPeople(String)
     case movieGenres
     case tvGenres
+    case collection(Int)
     case similarMovies(Int)
     case similarTV(Int)
     case movieRecommendations(Int)
@@ -83,6 +84,7 @@ enum TMDBEndpoint: Hashable, Sendable {
         case .searchTV: return "/search/tv"
         case .searchPeople: return "/search/person"
         case .movieGenres: return "/genre/movie/list"
+        case .collection(let id): return "/collection/\(id)"
         case .tvGenres: return "/genre/tv/list"
         case .similarMovies(let id): return "/movie/\(id)/similar"
         case .similarTV(let id): return "/tv/\(id)/similar"

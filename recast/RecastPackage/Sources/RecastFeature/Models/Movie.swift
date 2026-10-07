@@ -165,3 +165,45 @@ struct ReleaseDatesResponse: Codable, Sendable {
         return nil
     }
 }
+
+/// A franchise and its films, from /collection/{id}.
+struct CollectionDetails: Codable, Sendable {
+    let id: Int
+    let name: String
+    let overview: String?
+    let posterPath: String?
+    let backdropPath: String?
+    let parts: [Movie]
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, overview, parts
+        case posterPath = "poster_path"
+        case backdropPath = "backdrop_path"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        overview = try c.decodeIfPresent(String.self, forKey: .overview)
+        posterPath = try c.decodeIfPresent(String.self, forKey: .posterPath)
+        backdropPath = try c.decodeIfPresent(String.self, forKey: .backdropPath)
+        parts = try c.decodeIfPresent(LossyArray<Movie>.self, forKey: .parts)?.elements ?? []
+    }
+
+    /// The films in release order; announced films without a date go last.
+    var partsInReleaseOrder: [Movie] {
+        parts.sorted { lhs, rhs in
+            switch (lhs.releaseDate.flatMap(nonEmpty), rhs.releaseDate.flatMap(nonEmpty)) {
+            case let (l?, r?): l < r
+            case (_?, nil): true
+            case (nil, _?): false
+            case (nil, nil): lhs.title < rhs.title
+            }
+        }
+    }
+
+    private func nonEmpty(_ value: String) -> String? {
+        value.isEmpty ? nil : value
+    }
+}

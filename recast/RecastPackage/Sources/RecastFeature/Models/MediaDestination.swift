@@ -116,6 +116,12 @@ struct CastCrewDestination: Hashable {
     let source: CreditSource
 }
 
+/// A franchise's films.
+struct CollectionDestination: Hashable {
+    let id: Int
+    let name: String
+}
+
 extension View {
     /// Pushes movie, TV and person pages for `MediaDestination` values, and Cast & Crew.
     func mediaDestinations() -> some View {
@@ -124,6 +130,9 @@ extension View {
         }
         .navigationDestination(for: CastCrewDestination.self) { destination in
             CastCrewView(source: destination.source)
+        }
+        .navigationDestination(for: CollectionDestination.self) { destination in
+            CollectionView(collectionID: destination.id, name: destination.name)
         }
     }
 }

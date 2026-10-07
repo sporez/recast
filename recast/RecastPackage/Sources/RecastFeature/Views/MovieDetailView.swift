@@ -94,6 +94,10 @@ struct MovieDetailView: View {
                                 .padding(.horizontal, -16) // Negate parent padding for scroll
                         }
                         
+                        if let collection = movie.belongsToCollection {
+                            CollectionCard(collection: collection)
+                        }
+
                         // Similar
                         if !viewModel.similar.isEmpty {
                             MediaSection(title: "Similar Movies", items: viewModel.similar, type: .movie, isCompact: false)

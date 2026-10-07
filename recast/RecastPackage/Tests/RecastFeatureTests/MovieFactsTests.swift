@@ -41,3 +41,25 @@ struct MovieFactsTests {
         #expect(response.certification(for: "US") == nil)
     }
 }
+
+@Suite("Collections")
+struct CollectionTests {
+    @Test("Films come in release order, with announced films last")
+    func releaseOrder() throws {
+        let json = #"""
+        {"id": 131296, "name": "Thor Collection", "parts": [
+            {"id": 3, "title": "Thor: Ragnarok", "release_date": "2017-10-02"},
+            {"id": 9, "title": "Thor 5", "release_date": ""},
+            {"id": 1, "title": "Thor", "release_date": "2011-04-21"},
+            {"id": 4, "title": "Thor: Love and Thunder", "release_date": "2022-07-06"},
+            {"id": 2, "title": "Thor: The Dark World", "release_date": "2013-10-29"}
+        ]}
+        """#
+        let collection = try JSONDecoder().decode(CollectionDetails.self, from: Data(json.utf8))
+        #expect(collection.partsInReleaseOrder.map(\.id) == [1, 2, 3, 4, 9])
+    }
+
+    @Test func collectionEndpoint() {
+        #expect(TMDBEndpoint.collection(131296).path == "/collection/131296")
+    }
+}
