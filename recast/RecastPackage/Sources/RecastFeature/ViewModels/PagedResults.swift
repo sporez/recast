@@ -90,6 +90,11 @@ final class PagedResults<Item> {
         errorMessage = nil
     }
 
+    /// Drops loaded items, e.g. after the user removes one from a list.
+    func remove(where shouldRemove: (Item) -> Bool) {
+        items.removeAll(where: shouldRemove)
+    }
+
     func refresh() async {
         reset()
         await loadNextPage()

@@ -12,11 +12,17 @@ struct PosterCard: View {
     let showRating: Bool
     let showMediaType: Bool
     let isCompact: Bool
+    /// Inside a list: offers "Remove from <list>" in the long-press menu
+    var removeTitle: String?
+    var onRemove: (() -> Void)?
 
     @ScaledMetric(relativeTo: .footnote) private var textAreaHeight: CGFloat = 60
     @ScaledMetric(relativeTo: .footnote) private var compactTextAreaHeight: CGFloat = 50
 
-    init(title: String, subtitle: String? = nil, posterPath: String?, voteAverage: Double, releaseDate: String? = nil, type: MediaType, id: Int, fixedWidth: CGFloat? = nil, showRating: Bool = true, showMediaType: Bool = false, isCompact: Bool = false) {
+    init(title: String, subtitle: String? = nil, posterPath: String?, voteAverage: Double, releaseDate: String? = nil, type: MediaType, id: Int, fixedWidth: CGFloat? = nil, showRating: Bool = true, showMediaType: Bool = false, isCompact: Bool = false,
+         removeTitle: String? = nil, onRemove: (() -> Void)? = nil) {
+        self.removeTitle = removeTitle
+        self.onRemove = onRemove
         self.title = title
         self.subtitle = subtitle
         self.posterPath = posterPath
@@ -92,7 +98,7 @@ struct PosterCard: View {
             .accessibilityLabel(accessibilityDescription)
         }
         .buttonStyle(PlainButtonStyle())
-        .titleContextMenu(id: id, type: type, title: title)
+        .titleContextMenu(id: id, type: type, title: title, removeTitle: removeTitle, onRemove: onRemove)
     }
 }
 

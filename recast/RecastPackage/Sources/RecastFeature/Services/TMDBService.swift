@@ -33,10 +33,10 @@ enum TMDBEndpoint: Hashable, Sendable {
     case personCombinedCredits(Int)
     
     // Account Endpoints
-    case accountFavoriteMovies(accountId: Int, sessionId: String)
-    case accountFavoriteTV(accountId: Int, sessionId: String)
-    case accountWatchlistMovies(accountId: Int, sessionId: String)
-    case accountWatchlistTV(accountId: Int, sessionId: String)
+    case accountFavoriteMovies(accountId: Int, sessionId: String, oldestFirst: Bool = false)
+    case accountFavoriteTV(accountId: Int, sessionId: String, oldestFirst: Bool = false)
+    case accountWatchlistMovies(accountId: Int, sessionId: String, oldestFirst: Bool = false)
+    case accountWatchlistTV(accountId: Int, sessionId: String, oldestFirst: Bool = false)
     case accountLists(accountId: Int, sessionId: String)
     case v3AddToList(listId: Int, sessionId: String)
     case markFavorite(accountId: Int, sessionId: String)
@@ -48,7 +48,8 @@ enum TMDBEndpoint: Hashable, Sendable {
     
     // v4 Lists
     case v4AccountLists(accountId: String, page: Int = 1)
-    case v4ListDetails(listId: Int, page: Int = 1)
+    /// sortBy: TMDB list sort, e.g. "original_order.desc", "title.asc"
+    case v4ListDetails(listId: Int, page: Int = 1, sortBy: String? = nil)
     case v3ListDetails(listId: Int)
     case v4Favorites(accountId: Int, page: Int = 1)
     case v4Watchlist(accountId: Int, page: Int = 1)
@@ -95,10 +96,10 @@ enum TMDBEndpoint: Hashable, Sendable {
             return "/\(type.rawValue)/\(id)/watch/providers"
         case .personDetails(let id): return "/person/\(id)"
         case .personCombinedCredits(let id): return "/person/\(id)/combined_credits"
-        case .accountFavoriteMovies(let accountId, _): return "/account/\(accountId)/favorite/movies"
-        case .accountFavoriteTV(let accountId, _): return "/account/\(accountId)/favorite/tv"
-        case .accountWatchlistMovies(let accountId, _): return "/account/\(accountId)/watchlist/movies"
-        case .accountWatchlistTV(let accountId, _): return "/account/\(accountId)/watchlist/tv"
+        case .accountFavoriteMovies(let accountId, _, _): return "/account/\(accountId)/favorite/movies"
+        case .accountFavoriteTV(let accountId, _, _): return "/account/\(accountId)/favorite/tv"
+        case .accountWatchlistMovies(let accountId, _, _): return "/account/\(accountId)/watchlist/movies"
+        case .accountWatchlistTV(let accountId, _, _): return "/account/\(accountId)/watchlist/tv"
         case .accountLists(let accountId, _): return "/account/\(accountId)/lists"
         case .v3AddToList(let listId, _): return "/list/\(listId)/add_item"
         case .markFavorite(let accountId, _): return "/account/\(accountId)/favorite"
@@ -108,7 +109,7 @@ enum TMDBEndpoint: Hashable, Sendable {
         case .accountStatesMovie(let id, _): return "/movie/\(id)/account_states"
         case .accountStatesTV(let id, _): return "/tv/\(id)/account_states"
         case .v4AccountLists(let accountId, _): return "/4/account/\(accountId)/lists"
-        case .v4ListDetails(let listId, _): return "/4/list/\(listId)"
+        case .v4ListDetails(let listId, _, _): return "/4/list/\(listId)"
         case .v3ListDetails(let listId): return "/list/\(listId)"
         case .v4Favorites(let accountId, _): return "/4/account/\(accountId)/movie/favorites"
         case .v4Watchlist(let accountId, _): return "/4/account/\(accountId)/movie/watchlist"
@@ -155,13 +156,13 @@ enum TMDBEndpoint: Hashable, Sendable {
             if let votes = voteCountGte { items.append(URLQueryItem(name: "vote_count.gte", value: "\(votes)")) }
             if let popularity = popularityGte { items.append(URLQueryItem(name: "popularity.gte", value: "\(popularity)")) }
             return items
-        case .accountFavoriteMovies(_, let sessionId),
-             .accountFavoriteTV(_, let sessionId),
-             .accountWatchlistMovies(_, let sessionId),
-             .accountWatchlistTV(_, let sessionId):
-            // Newest saved first; TMDB defaults to oldest first
+        case .accountFavoriteMovies(_, let sessionId, let oldestFirst),
+             .accountFavoriteTV(_, let sessionId, let oldestFirst),
+             .accountWatchlistMovies(_, let sessionId, let oldestFirst),
+             .accountWatchlistTV(_, let sessionId, let oldestFirst):
+            // Newest saved first unless asked otherwise; TMDB defaults to oldest first
             return [URLQueryItem(name: "session_id", value: sessionId),
-                    URLQueryItem(name: "sort_by", value: "created_at.desc")]
+                    URLQueryItem(name: "sort_by", value: oldestFirst ? "created_at.asc" : "created_at.desc")]
         case .accountLists(_, let sessionId),
              .v3AddToList(_, let sessionId),
              .markFavorite(_, let sessionId),
@@ -171,8 +172,10 @@ enum TMDBEndpoint: Hashable, Sendable {
              .accountStatesMovie(_, let sessionId),
              .accountStatesTV(_, let sessionId):
             return [URLQueryItem(name: "session_id", value: sessionId)]
+        case .v4ListDetails(_, let page, let sortBy):
+            return [URLQueryItem(name: "page", value: "\(page)")]
+                + (sortBy.map { [URLQueryItem(name: "sort_by", value: $0)] } ?? [])
         case .v4AccountLists(_, let page),
-             .v4ListDetails(_, let page),
              .v4Favorites(_, let page),
              .v4Watchlist(_, let page):
             return [URLQueryItem(name: "page", value: "\(page)")]

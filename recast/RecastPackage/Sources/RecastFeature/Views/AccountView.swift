@@ -197,7 +197,7 @@ struct AccountView: View {
 
 // MARK: - Account Lists View (for Favorites/Watchlist)
 
-enum AccountListType {
+enum AccountListType: Sendable {
     case favorites
     case watchlist
 
@@ -211,42 +211,105 @@ enum AccountListType {
 
 struct AccountListsView: View {
     let listType: AccountListType
-    @State private var selectedMediaType: MediaType = .movie
+    @State private var filter: ListFilter = .all
+    @State private var sort: ListSortOrder = .newestAdded
+    @State private var results: PagedResults<TMDBListItem>?
+    @State private var removeError: String?
     private var authManager = AuthManager.shared
 
+    private let columns = [
+        GridItem(.flexible(), spacing: 16),
+        GridItem(.flexible(), spacing: 16),
+        GridItem(.flexible(), spacing: 16)
+    ]
+
+    init(listType: AccountListType) {
+        self.listType = listType
+    }
+
     var body: some View {
-        VStack {
-            Picker("Media Type", selection: $selectedMediaType) {
-                Text("Movies").tag(MediaType.movie)
-                Text("TV Shows").tag(MediaType.tv)
+        ScrollView {
+            Picker("Show", selection: $filter) {
+                ForEach(ListFilter.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
-            .padding()
+            .padding(.horizontal)
 
-            if let sessionId = authManager.sessionId, let accountId = authManager.currentUser?.id {
-                let endpoint = getEndpoint(accountId: accountId, sessionId: sessionId)
-                CategoryView(title: listType.title, endpoint: endpoint)
-                    .id(endpoint)
-            } else {
+            if let results {
+                if results.items.isEmpty {
+                    PagedResultsPlaceholder(results: results) {
+                        ContentUnavailableView("Nothing Here Yet", systemImage: listType == .watchlist ? "bookmark" : "heart",
+                                               description: Text(listType == .watchlist
+                                                                 ? "Tap the bookmark on any title page to save it here."
+                                                                 : "Add titles to Favorites from the bookmark menu on any title page."))
+                    }
+                } else {
+                    LazyVGrid(columns: columns, spacing: 20) {
+                        ForEach(results.items, id: \.listKey) { item in
+                            let isMovie = item.mediaTypeOrDefault == "movie"
+                            PosterCard(
+                                title: item.titleOrName,
+                                subtitle: DateUtils.cardDate(isMovie ? item.releaseDate : item.firstAirDate),
+                                posterPath: item.posterPath,
+                                voteAverage: item.voteAverage ?? 0,
+                                type: isMovie ? .movie : .tv,
+                                id: item.id,
+                                showRating: true,
+                                showMediaType: filter == .all,
+                                removeTitle: "Remove from \(listType.title)",
+                                onRemove: { remove(item, from: results) }
+                            )
+                        }
+                    }
+                    .padding()
+
+                    PaginationFooter(results: results)
+                }
+            } else if !authManager.isAuthenticated {
                 ContentUnavailableView("Please log in", systemImage: "person.slash")
             }
         }
         .navigationTitle(listType.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Sort By", selection: $sort) {
+                        ForEach(ListSortOrder.accountListOptions) { Text($0.title).tag($0) }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                }
+                .accessibilityLabel("Sort")
+            }
+        }
+        .refreshable {
+            await results?.refresh()
+        }
+        .task(id: "\(filter.rawValue)-\(sort.rawValue)") {
+            guard let sessionId = authManager.sessionId, let accountId = authManager.currentUser?.id else { return }
+            let feed = AccountListFeed.results(listType: listType, filter: filter, oldestFirst: sort == .oldestAdded,
+                                               accountId: accountId, sessionId: sessionId)
+            results = feed
+            await feed.loadFirstPageIfNeeded()
+        }
+        .alert("Couldn't Remove", isPresented: Binding(get: { removeError != nil }, set: { if !$0 { removeError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(removeError ?? "")
+        }
     }
 
-    func getEndpoint(accountId: Int, sessionId: String) -> TMDBEndpoint {
-        switch (listType, selectedMediaType) {
-        case (.favorites, .movie):
-            return .accountFavoriteMovies(accountId: accountId, sessionId: sessionId)
-        case (.favorites, .tv):
-            return .accountFavoriteTV(accountId: accountId, sessionId: sessionId)
-        case (.watchlist, .movie):
-            return .accountWatchlistMovies(accountId: accountId, sessionId: sessionId)
-        case (.watchlist, .tv):
-            return .accountWatchlistTV(accountId: accountId, sessionId: sessionId)
-        default:
-            return .popularMovies
+    private func remove(_ item: TMDBListItem, from results: PagedResults<TMDBListItem>) {
+        guard let session = AccountSession.current else { return }
+        Task {
+            do {
+                try await ListEditing.remove(item, from: listType == .watchlist ? .watchlist : .favorites,
+                                             session: session, client: TMDBService.shared)
+                withAnimation { results.remove { $0.listKey == item.listKey } }
+            } catch {
+                removeError = "Couldn't remove \(item.titleOrName) from \(listType.title). \(error.localizedDescription)"
+            }
         }
     }
 }

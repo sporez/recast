@@ -5,6 +5,9 @@ struct TitleContextMenu: ViewModifier {
     let id: Int
     let type: MediaType
     let title: String
+    /// Inside a list: "Remove from <list>"
+    var removeTitle: String?
+    var onRemove: (() -> Void)?
 
     @State private var showAddToList = false
     @State private var showLoginSheet = false
@@ -26,6 +29,13 @@ struct TitleContextMenu: ViewModifier {
                     ShareLink(item: TMDBConfig.webURL(for: type, id: id)) {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
+
+                    if let onRemove, let removeTitle {
+                        Divider()
+                        Button(role: .destructive, action: onRemove) {
+                            Label(removeTitle, systemImage: "minus.circle")
+                        }
+                    }
                 }
                 .sheet(isPresented: $showAddToList) {
                     AddToListSheet(mediaId: id, mediaType: type, title: title)
@@ -40,7 +50,8 @@ struct TitleContextMenu: ViewModifier {
 }
 
 extension View {
-    func titleContextMenu(id: Int, type: MediaType, title: String) -> some View {
-        modifier(TitleContextMenu(id: id, type: type, title: title))
+    func titleContextMenu(id: Int, type: MediaType, title: String,
+                          removeTitle: String? = nil, onRemove: (() -> Void)? = nil) -> some View {
+        modifier(TitleContextMenu(id: id, type: type, title: title, removeTitle: removeTitle, onRemove: onRemove))
     }
 }
