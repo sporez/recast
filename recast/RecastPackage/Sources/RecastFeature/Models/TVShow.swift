@@ -3,6 +3,7 @@ import Foundation
 struct TVShow: MediaItem, Codable, Identifiable, Sendable {
     let id: Int
     let name: String
+    let originalName: String?
     let overview: String
     let posterPath: String?
     let backdropPath: String?
@@ -27,6 +28,7 @@ struct TVShow: MediaItem, Codable, Identifiable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, overview, popularity
+        case originalName = "original_name"
         case posterPath = "poster_path"
         case backdropPath = "backdrop_path"
         case firstAirDate = "first_air_date"
@@ -45,6 +47,7 @@ extension TVShow {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        originalName = try c.decodeIfPresent(String.self, forKey: .originalName)
         overview = try c.decodeIfPresent(String.self, forKey: .overview) ?? ""
         posterPath = try c.decodeIfPresent(String.self, forKey: .posterPath)
         backdropPath = try c.decodeIfPresent(String.self, forKey: .backdropPath)

@@ -10,12 +10,6 @@ struct SearchView: View {
         self.searchActivationToken = searchActivationToken
     }
     
-    let columns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
-    ]
-    
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -51,45 +45,12 @@ struct SearchView: View {
                             ContentUnavailableView.search(text: viewModel.trimmedQuery)
                         }
                     } else {
-                        LazyVGrid(columns: columns, spacing: 20) {
-                            ForEach(viewModel.results.items) { item in
-                                switch item {
-                                case .movie(let movie):
-                                    PosterCard(
-                                        title: movie.title,
-                                        subtitle: nil,
-                                        posterPath: movie.posterPath,
-                                        voteAverage: movie.voteAverage,
-                                        releaseDate: movie.releaseDate,
-                                        type: .movie,
-                                        id: movie.id,
-                                        showRating: true
-                                    )
+                        LazyVStack(spacing: 0) {
+                            ForEach(viewModel.rowModels()) { row in
+                                SearchResultRow(model: row)
                                     .accessibilityIdentifier("search.result")
-                                case .tv(let show):
-                                    PosterCard(
-                                        title: show.name,
-                                        subtitle: nil,
-                                        posterPath: show.posterPath,
-                                        voteAverage: show.voteAverage,
-                                        releaseDate: show.firstAirDate,
-                                        type: .tv,
-                                        id: show.id,
-                                        showRating: true
-                                    )
-                                    .accessibilityIdentifier("search.result")
-                                case .person(let person):
-                                    PosterCard(
-                                        title: person.name,
-                                        subtitle: person.knownForDepartment,
-                                        posterPath: person.profilePath,
-                                        voteAverage: 0,
-                                        type: .person,
-                                        id: person.id,
-                                        showRating: false
-                                    )
-                                    .accessibilityIdentifier("search.result")
-                                }
+                                Divider()
+                                    .padding(.leading, 70)
                             }
                         }
                         .padding(.horizontal)
@@ -118,6 +79,9 @@ struct SearchView: View {
             }
             .task {
                 await viewModel.loadSuggestionsIfNeeded()
+            }
+            .task {
+                await viewModel.loadGenresIfNeeded()
             }
             .navigationTitle("Search")
             .mediaDestinations()

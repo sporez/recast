@@ -28,6 +28,9 @@ final class SearchViewModel {
     private(set) var activeScope: SearchScope = .all
     let results: PagedResults<SearchItem>
     private(set) var suggestedCollections: [DiscoveryCollection] = []
+    /// Genre names for search result rows; empty until loaded (rows then skip genres)
+    private(set) var movieGenres: [Int: String] = [:]
+    private(set) var tvGenres: [Int: String] = [:]
 
     @ObservationIgnored private let client: any TMDBClient
     @ObservationIgnored private let debounce: Duration
@@ -134,6 +137,22 @@ final class SearchViewModel {
             SuggestionOption(title: "On The Air", endpoint: .onTheAirTV, isMovie: false),
             SuggestionOption(title: "Airing Today", endpoint: .airingTodayTV, isMovie: false),
         ].compactMap { $0 }
+    }
+
+    /// Loads TMDB's movie and TV genre names once (cached for days). Failures just leave
+    /// genres off the rows.
+    func loadGenresIfNeeded() async {
+        guard movieGenres.isEmpty || tvGenres.isEmpty else { return }
+        let client = self.client
+        async let movies: GenreListResponse? = try? client.fetch(.movieGenres)
+        async let shows: GenreListResponse? = try? client.fetch(.tvGenres)
+        let (movieList, tvList) = await (movies, shows)
+        movieGenres = movieList?.namesByID ?? movieGenres
+        tvGenres = tvList?.namesByID ?? tvGenres
+    }
+
+    func rowModels() -> [SearchResultRowModel] {
+        results.items.map { SearchResultRowModel(item: $0, movieGenres: movieGenres, tvGenres: tvGenres) }
     }
 
     func loadSuggestionsIfNeeded() async {

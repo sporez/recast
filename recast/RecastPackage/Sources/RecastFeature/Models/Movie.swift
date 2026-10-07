@@ -3,6 +3,7 @@ import Foundation
 struct Movie: MediaItem, Codable, Identifiable, Sendable {
     let id: Int
     let title: String
+    let originalTitle: String?
     let overview: String
     let posterPath: String?
     let backdropPath: String?
@@ -27,6 +28,7 @@ struct Movie: MediaItem, Codable, Identifiable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, overview, popularity
+        case originalTitle = "original_title"
         case posterPath = "poster_path"
         case backdropPath = "backdrop_path"
         case releaseDate = "release_date"
@@ -45,6 +47,7 @@ extension Movie {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        originalTitle = try c.decodeIfPresent(String.self, forKey: .originalTitle)
         overview = try c.decodeIfPresent(String.self, forKey: .overview) ?? ""
         posterPath = try c.decodeIfPresent(String.self, forKey: .posterPath)
         backdropPath = try c.decodeIfPresent(String.self, forKey: .backdropPath)
@@ -67,4 +70,13 @@ extension Movie {
 struct Genre: Codable, Identifiable, Sendable {
     let id: Int
     let name: String
+}
+
+/// TMDB's genre list for movies or TV, used to name `genre_ids` in search results.
+struct GenreListResponse: Codable, Sendable {
+    let genres: [Genre]
+
+    var namesByID: [Int: String] {
+        Dictionary(genres.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    }
 }

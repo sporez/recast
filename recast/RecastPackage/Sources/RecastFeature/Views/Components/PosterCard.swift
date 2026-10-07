@@ -13,8 +13,6 @@ struct PosterCard: View {
     let showMediaType: Bool
     let isCompact: Bool
 
-    @State private var showAddToList = false
-    @State private var showLoginSheet = false
     @ScaledMetric(relativeTo: .footnote) private var textAreaHeight: CGFloat = 60
     @ScaledMetric(relativeTo: .footnote) private var compactTextAreaHeight: CGFloat = 50
 
@@ -94,27 +92,7 @@ struct PosterCard: View {
             .accessibilityLabel(accessibilityDescription)
         }
         .buttonStyle(PlainButtonStyle())
-        .contextMenu {
-            Button {
-                if AuthManager.shared.isAuthenticated {
-                    showAddToList = true
-                } else {
-                    showLoginSheet = true
-                }
-            } label: {
-                Label("Add to List", systemImage: "text.badge.plus")
-            }
-            
-            ShareLink(item: TMDBConfig.webURL(for: type, id: id)) {
-                Label("Share", systemImage: "square.and.arrow.up")
-            }
-        }
-        .sheet(isPresented: $showAddToList) {
-            AddToListSheet(mediaId: id, mediaType: type, title: title)
-        }
-        .sheet(isPresented: $showLoginSheet) {
-            AccountView()
-        }
+        .titleContextMenu(id: id, type: type, title: title)
     }
 }
 
