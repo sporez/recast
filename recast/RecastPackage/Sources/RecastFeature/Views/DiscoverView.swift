@@ -239,7 +239,7 @@ struct AnyMediaSection: View {
 
                         PosterCard(
                             title: item.titleOrName,
-                            subtitle: showSubtitle ? DateUtils.formatMonthDay(item.releaseDateOrFirstAirDate) : nil,
+                            subtitle: showSubtitle ? DateUtils.cardDate(item.releaseDateOrFirstAirDate) : nil,
                             posterPath: item.posterPath,
                             voteAverage: item.voteAverage,
                             releaseDate: item.releaseDateOrFirstAirDate,
@@ -293,7 +293,7 @@ struct MediaSection<T: MediaItem>: View {
                     ForEach(items) { item in
                         PosterCard(
                             title: item.titleOrName,
-                            subtitle: showSubtitle ? DateUtils.formatMonthDay(item.releaseDateOrFirstAirDate) : nil,
+                            subtitle: showSubtitle ? DateUtils.cardDate(item.releaseDateOrFirstAirDate) : nil,
                             posterPath: item.posterPath,
                             voteAverage: item.voteAverage,
                             releaseDate: item.releaseDateOrFirstAirDate,

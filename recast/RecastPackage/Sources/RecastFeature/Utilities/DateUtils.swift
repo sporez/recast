@@ -21,12 +21,6 @@ struct DateUtils {
         return formatter
     }()
     
-    static let monthDayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate("MMMMd")
-        return formatter
-    }()
-    
     /// "Jan 2, 2026"; nil when the date is missing or unreadable, so callers can omit it.
     static func formattedDate(_ dateString: String?) -> String? {
         guard let dateString = dateString,
@@ -36,12 +30,25 @@ struct DateUtils {
         return outputFormatter.string(from: date)
     }
     
-    static func formatMonthDay(_ dateString: String?) -> String? {
+    /// Release date for poster cards: "Sep 16" for dates near today (the last 90 days or the
+    /// next 180), "Oct 29, 2027" further ahead, and just the year for anything older, so an
+    /// old film never reads like a recent one.
+    static func cardDate(_ dateString: String?, relativeTo today: Date = Date(),
+                         calendar: Calendar = .current, locale: Locale = .current) -> String? {
         guard let dateString = dateString,
               let date = inputFormatter.date(from: dateString) else {
             return nil
         }
-        return monthDayFormatter.string(from: date)
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: today),
+                                           to: calendar.startOfDay(for: date)).day ?? 0
+        switch days {
+        case -90...180:
+            return date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
+        case 181...:
+            return date.formatted(.dateTime.month(.abbreviated).day().year().locale(locale))
+        default:
+            return formatYear(dateString)
+        }
     }
     
     static func formatYear(_ dateString: String?) -> String? {

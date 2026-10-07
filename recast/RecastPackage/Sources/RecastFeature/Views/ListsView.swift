@@ -144,7 +144,7 @@ struct SimpleMediaSection<D: Hashable>: View {
                         let isMovie = item.mediaTypeOrDefault == "movie"
                         PosterCard(
                             title: item.titleOrName,
-                            subtitle: isMovie ? DateUtils.formatMonthDay(item.releaseDate) : nil,
+                            subtitle: isMovie ? DateUtils.cardDate(item.releaseDate) : nil,
                             posterPath: item.posterPath,
                             voteAverage: item.voteAverage ?? 0,
                             type: isMovie ? .movie : .tv,

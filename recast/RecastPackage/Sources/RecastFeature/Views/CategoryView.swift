@@ -29,7 +29,7 @@ struct CategoryView: View {
                     ForEach(results.items) { item in
                         PosterCard(
                             title: item.title,
-                            subtitle: item.type == .movie ? DateUtils.formatMonthDay(item.releaseDate) : nil,
+                            subtitle: item.type == .movie ? DateUtils.cardDate(item.releaseDate) : nil,
                             posterPath: item.posterPath,
                             voteAverage: item.voteAverage,
                             releaseDate: item.releaseDate,
