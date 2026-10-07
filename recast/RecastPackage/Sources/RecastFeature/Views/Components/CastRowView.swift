@@ -82,18 +82,10 @@ private struct CastMemberCell: View {
         NavigationLink(value: MediaDestination.person(
             member.id, context: source?.context(role: member.displayRole, episodeCount: member.episodeCount))) {
             VStack {
-                CachedAsyncImage(url: TMDBConfig.imageURL(path: member.profilePath, size: .w185)) { image in
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    Circle()
-                        .fill(.quaternary)
-                        .overlay(Image(systemName: "person.fill").foregroundStyle(.secondary))
-                }
-                .frame(width: 80, height: 80)
-                .clipShape(Circle())
-                .shadow(radius: 2)
+                ProfileImage(path: member.profilePath, name: member.name)
+                    .frame(width: 80, height: 80)
+                    .clipShape(Circle())
+                    .shadow(radius: 2)
 
                 Text(member.name)
                     .font(.caption.weight(.medium))

@@ -50,14 +50,10 @@ struct SeasonsStrip: View {
                     ForEach(seasons.displayOrder) { season in
                         NavigationLink(destination: SeasonDetailView(seriesId: show.id, seasonNumber: season.seasonNumber, seriesTitle: show.name)) {
                             VStack {
-                                CachedAsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { image in
-                                    image.resizable().aspectRatio(contentMode: .fill)
-                                } placeholder: {
-                                    Rectangle().fill(.gray.opacity(0.3))
-                                }
-                                .frame(width: 100, height: 150)
-                                .background(.quaternary)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                PosterImage(path: season.posterPath, title: season.name, type: .tv)
+                                    .frame(width: 100, height: 150)
+                                    .background(.quaternary)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
 
                                 Text(season.name)
                                     .font(.caption.weight(.medium))

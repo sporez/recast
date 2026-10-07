@@ -20,13 +20,30 @@ struct DetailHeaderView: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: 400)
                 .overlay {
-                    CachedAsyncImage(url: TMDBConfig.imageURL(path: backdropPath, size: .w1280)) { image in
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    } placeholder: {
+                    if backdropPath?.isEmpty == false {
+                        CachedAsyncImage(url: TMDBConfig.imageURL(path: backdropPath, size: .w1280)) { image in
+                            image
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                        } placeholder: {
+                            Rectangle()
+                                .fill(Color(uiColor: .systemGray6))
+                        }
+                    } else if posterPath?.isEmpty == false {
+                        // No backdrop: the poster, blurred, fills the space
+                        CachedAsyncImage(url: TMDBConfig.imageURL(path: posterPath, size: .w342)) { image in
+                            image
+                                .resizable()
+                                .aspectRatio(contentMode: .fill)
+                                .blur(radius: 30)
+                                .scaleEffect(1.3)
+                        } placeholder: {
+                            Rectangle()
+                                .fill(Color(uiColor: .systemGray6))
+                        }
+                    } else {
                         Rectangle()
-                            .fill(Color(uiColor: .systemGray6))
+                            .fill(ArtworkFallback.tint(for: title).gradient)
                     }
                 }
                 .clipped()
@@ -50,17 +67,11 @@ struct DetailHeaderView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .bottom, spacing: 16) {
                     // Poster
-                    CachedAsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { image in
-                        image
-                            .resizable()
-                            .aspectRatio(contentMode: .fill)
-                    } placeholder: {
-                        Rectangle().fill(.gray)
-                    }
-                    .frame(width: 100, height: 150)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .shadow(radius: 10)
-                    .accessibilityHidden(true)
+                    PosterImage(path: posterPath, title: title)
+                        .frame(width: 100, height: 150)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .shadow(radius: 10)
+                        .accessibilityHidden(true)
                     
                     VStack(alignment: .leading, spacing: 8) {
                         Text(title)

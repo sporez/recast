@@ -60,23 +60,13 @@ struct RecentlyViewedSection: View {
 
     @ViewBuilder
     private func artwork(for item: RecentItem) -> some View {
-        let image = CachedAsyncImage(url: TMDBConfig.imageURL(path: item.imagePath, size: .w185)) { image in
-            image.resizable().aspectRatio(contentMode: .fill)
-        } placeholder: {
-            Rectangle()
-                .fill(.quaternary)
-                .overlay {
-                    Image(systemName: item.kind == .person ? "person.fill" : item.kind == .tv ? "tv" : "film")
-                        .foregroundStyle(.tertiary)
-                }
-        }
         if item.kind == .person {
-            image
+            ProfileImage(path: item.imagePath, name: item.title)
                 .frame(width: 80, height: 80)
                 .background(.quaternary)
                 .clipShape(Circle())
         } else {
-            image
+            PosterImage(path: item.imagePath, title: item.title, type: item.kind == .tv ? .tv : .movie, size: .w185)
                 .frame(width: 80, height: 120)
                 .background(.quaternary)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))

@@ -126,15 +126,9 @@ private struct GuestStarRow: View {
         NavigationLink(value: MediaDestination.person(
             guest.id, context: source.context(role: guest.displayRole, episodeCount: nil))) {
             HStack(spacing: 12) {
-                CachedAsyncImage(url: TMDBConfig.imageURL(path: guest.profilePath, size: .w185)) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    Circle()
-                        .fill(.quaternary)
-                        .overlay(Image(systemName: "person.fill").foregroundStyle(.tertiary))
-                }
-                .frame(width: 44, height: 44)
-                .clipShape(Circle())
+                ProfileImage(path: guest.profilePath, name: guest.name)
+                    .frame(width: 44, height: 44)
+                    .clipShape(Circle())
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(guest.name)

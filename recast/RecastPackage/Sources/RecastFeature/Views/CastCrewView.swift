@@ -84,15 +84,9 @@ private struct CreditRowView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            CachedAsyncImage(url: TMDBConfig.imageURL(path: row.profilePath, size: .w185)) { image in
-                image.resizable().aspectRatio(contentMode: .fill)
-            } placeholder: {
-                Circle()
-                    .fill(.quaternary)
-                    .overlay(Image(systemName: "person.fill").foregroundStyle(.tertiary))
-            }
-            .frame(width: 44, height: 44)
-            .clipShape(Circle())
+            ProfileImage(path: row.profilePath, name: row.name)
+                .frame(width: 44, height: 44)
+                .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name)

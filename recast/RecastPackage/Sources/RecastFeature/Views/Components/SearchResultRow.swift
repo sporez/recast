@@ -39,24 +39,14 @@ struct SearchResultRow: View {
 
     @ViewBuilder
     private var artwork: some View {
-        let image = CachedAsyncImage(url: TMDBConfig.imageURL(path: model.imagePath, size: .w185)) { image in
-            image.resizable().aspectRatio(contentMode: .fill)
-        } placeholder: {
-            Rectangle()
-                .fill(.quaternary)
-                .overlay {
-                    Image(systemName: model.isPerson ? "person.fill" : model.mediaType == .tv ? "tv" : "film")
-                        .foregroundStyle(.tertiary)
-                }
-        }
         if model.isPerson {
-            image
+            ProfileImage(path: model.imagePath, name: model.title)
                 .frame(width: 56, height: 56)
                 .background(.quaternary)
                 .clipShape(Circle())
                 .frame(width: 56, height: 84)
         } else {
-            image
+            PosterImage(path: model.imagePath, title: model.title, type: model.mediaType, size: .w185, style: .thumbnail)
                 .frame(width: 56, height: 84)
                 .background(.quaternary)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))

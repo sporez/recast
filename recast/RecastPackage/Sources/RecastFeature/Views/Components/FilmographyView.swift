@@ -94,20 +94,10 @@ private struct FilmographyRow: View {
     var body: some View {
         NavigationLink(value: MediaDestination(id: entry.mediaID, type: entry.type, preview: entry.preview)) {
             HStack(spacing: 12) {
-                CachedAsyncImage(url: TMDBConfig.imageURL(path: entry.posterPath, size: .w154)) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    Rectangle()
-                        .fill(.quaternary)
-                        .overlay {
-                            Image(systemName: entry.type == .tv ? "tv" : "film")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                        }
-                }
-                .frame(width: 40, height: 60)
-                .background(.quaternary)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                PosterImage(path: entry.posterPath, title: entry.title, type: entry.type, size: .w154, style: .thumbnail)
+                    .frame(width: 40, height: 60)
+                    .background(.quaternary)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.title)

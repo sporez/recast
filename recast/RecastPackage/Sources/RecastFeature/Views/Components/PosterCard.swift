@@ -41,19 +41,12 @@ struct PosterCard: View {
                                                preview: MediaPreview(title: title, posterPath: posterPath, date: releaseDate))) {
             VStack(alignment: .leading, spacing: isCompact ? 4 : 8) {
                 // Poster Image
-                CachedAsyncImage(url: TMDBConfig.imageURL(path: posterPath)) { image in
-                    image
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    // Static icon rather than a spinner, which would spin forever if the image fails
-                    Rectangle()
-                        .fill(.ultraThinMaterial)
-                        .overlay {
-                            Image(systemName: type == .person ? "person.fill" : type == .tv ? "tv" : "film")
-                                .font(.title2)
-                                .foregroundStyle(.tertiary)
-                        }
+                Group {
+                    if type == .person {
+                        ProfileImage(path: posterPath, name: title, size: .w500)
+                    } else {
+                        PosterImage(path: posterPath, title: title, year: DateUtils.formatYear(releaseDate), type: type)
+                    }
                 }
                 .modifier(CardFrameModifier(fixedWidth: fixedWidth))
                 .background(.quaternary) // Gives transparent logo-style posters a visible card

@@ -56,11 +56,8 @@ struct BackdropCard: View {
                         Color.gray.opacity(0.1)
                     }
                 } else {
-                    Color.gray.opacity(0.3)
-                    Image(systemName: "film")
-                        .font(.largeTitle)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Rectangle()
+                        .fill(ArtworkFallback.tint(for: title).gradient)
                 }
                 
                 // Gradient Overlay

@@ -22,29 +22,10 @@ struct PersonDetailView: View {
                 if let person = viewModel.person {
                     // Header
                     HStack(alignment: .top, spacing: 16) {
-                        if let profilePath = person.profilePath, 
-                           let url = TMDBConfig.imageURL(path: profilePath, size: .w500) {
-                            CachedAsyncImage(url: url) { image in
-                                image
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fill)
-                            } placeholder: {
-                                Color.gray.opacity(0.3)
-                            }
+                        ProfileImage(path: person.profilePath, name: person.name, size: .w500)
                             .frame(width: 120, height: 180)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                             .shadow(radius: 5)
-                        } else {
-                            Rectangle()
-                                .fill(Color.gray.opacity(0.3))
-                                .frame(width: 120, height: 180)
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
-                                .overlay(
-                                    Image(systemName: "person.fill")
-                                        .font(.largeTitle)
-                                        .foregroundStyle(.secondary)
-                                )
-                        }
                         
                         VStack(alignment: .leading, spacing: 8) {
                             Text(person.name)
@@ -124,25 +105,11 @@ struct PersonDetailView: View {
                                             preview: MediaPreview(title: credit.titleOrName, posterPath: credit.posterPath,
                                                                   backdropPath: credit.backdropPath, date: credit.releaseDateOrFirstAirDate))) {
                                             VStack(alignment: .leading, spacing: 8) {
-                                                if let posterPath = credit.posterPath,
-                                                   let url = TMDBConfig.imageURL(path: posterPath) {
-                                                    CachedAsyncImage(url: url) { image in
-                                                        image
-                                                            .resizable()
-                                                            .aspectRatio(contentMode: .fill)
-                                                    } placeholder: {
-                                                        Color.gray.opacity(0.3)
-                                                    }
+                                                PosterImage(path: credit.posterPath, title: credit.titleOrName,
+                                                            year: DateUtils.formatYear(credit.releaseDateOrFirstAirDate), type: credit.type)
                                                     .frame(width: 100, height: 150)
                                                     .background(.quaternary)
                                                     .clipShape(RoundedRectangle(cornerRadius: 8))
-                                                } else {
-                                                    Rectangle()
-                                                        .fill(Color.gray.opacity(0.3))
-                                                        .frame(width: 100, height: 150)
-                                                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                                                        .overlay(Image(systemName: "film").font(.largeTitle).foregroundStyle(.secondary))
-                                                }
                                                 
                                                 VStack(alignment: .leading, spacing: 2) {
                                                     Text(credit.titleOrName)

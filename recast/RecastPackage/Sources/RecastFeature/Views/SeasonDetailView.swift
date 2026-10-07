@@ -15,14 +15,10 @@ struct SeasonDetailView: View {
                 if let season = viewModel.season {
                     // Header
                     HStack(alignment: .top, spacing: 16) {
-                        CachedAsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { image in
-                            image.resizable().aspectRatio(contentMode: .fill)
-                        } placeholder: {
-                            Rectangle().fill(Color.gray.opacity(0.3))
-                        }
-                        .frame(width: 100, height: 150)
-                        .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .shadow(radius: 4)
+                        PosterImage(path: season.posterPath, title: season.name, type: .tv)
+                            .frame(width: 100, height: 150)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                            .shadow(radius: 4)
                         
                         VStack(alignment: .leading, spacing: 8) {
                             Text(seriesTitle)
