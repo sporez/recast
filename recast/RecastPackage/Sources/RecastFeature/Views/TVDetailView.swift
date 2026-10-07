@@ -50,6 +50,10 @@ struct TVDetailView: View {
                             }
                         }
 
+                        if let airing = EpisodeAiringInfo(show: show, hidesEpisodeTitles: settings.spoilers.hideEpisodeTitles) {
+                            NextEpisodeRow(info: airing)
+                        }
+
                         if let tagline = show.tagline, !tagline.isEmpty {
                             Text(tagline)
                                 .font(.headline.italic())

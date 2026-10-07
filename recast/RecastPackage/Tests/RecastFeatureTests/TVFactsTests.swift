@@ -53,3 +53,38 @@ struct TVFactsTests {
         #expect(ratings.rating(for: "FR") == "TV-14")
     }
 }
+
+@Suite("Next episode")
+struct EpisodeAiringInfoTests {
+    private func show(_ fields: String) throws -> TVShow {
+        try JSONDecoder().decode(TVShow.self, from: Data(#"{"id": 1, "name": "Show", \#(fields)}"#.utf8))
+    }
+
+    private let en = Locale(identifier: "en_US")
+
+    @Test func nextEpisode() throws {
+        let tv = try show(#""status": "Returning Series", "next_episode_to_air": {"id": 9, "name": "The Reckoning", "air_date": "2026-10-16", "season_number": 3, "episode_number": 5}"#)
+        let info = try #require(EpisodeAiringInfo(show: tv, hidesEpisodeTitles: false, locale: en))
+        #expect(info.label == "Next episode")
+        #expect(info.detail == "S3 E5 · \u{201C}The Reckoning\u{201D} · Fri, Oct 16")
+    }
+
+    @Test("The spoiler setting leaves the episode title out")
+    func hidesTitle() throws {
+        let tv = try show(#""status": "Returning Series", "next_episode_to_air": {"id": 9, "name": "The Reckoning", "air_date": "2026-10-16", "season_number": 3, "episode_number": 5}"#)
+        #expect(EpisodeAiringInfo(show: tv, hidesEpisodeTitles: true, locale: en)?.detail == "S3 E5 · Fri, Oct 16")
+    }
+
+    @Test func lastAiredWhenNothingScheduled() throws {
+        let tv = try show(#""status": "Returning Series", "last_episode_to_air": {"id": 8, "name": "Finale", "air_date": "2026-05-01", "season_number": 2, "episode_number": 10}"#)
+        let info = try #require(EpisodeAiringInfo(show: tv, hidesEpisodeTitles: false, locale: en))
+        #expect(info.label == "Last aired")
+        #expect(info.detail == "S2 E10 · \u{201C}Finale\u{201D} · May 1, 2026")
+    }
+
+    @Test("Ended shows don't get the row")
+    func endedShow() throws {
+        let tv = try show(#""status": "Ended", "last_episode_to_air": {"id": 8, "name": "The Last One", "air_date": "2004-05-06", "season_number": 10, "episode_number": 17}"#)
+        #expect(EpisodeAiringInfo(show: tv, hidesEpisodeTitles: false) == nil)
+    }
+}

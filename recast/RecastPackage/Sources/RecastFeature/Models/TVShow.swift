@@ -263,3 +263,37 @@ struct Episode: Codable, Identifiable, Sendable {
         runtime = try c.decodeIfPresent(Int.self, forKey: .runtime)
     }
 }
+
+/// "Next episode" / "Last aired" line for shows still in production.
+struct EpisodeAiringInfo: Equatable, Sendable {
+    let label: String
+    let detail: String
+
+    /// nil for ended shows (their year span already says when they aired). The episode
+    /// title is left out when the spoiler setting hides episode titles.
+    init?(show: TVShow, hidesEpisodeTitles: Bool, locale: Locale = .current) {
+        guard show.isOngoing else { return nil }
+        func describe(_ episode: EpisodeSummary, withWeekday: Bool) -> String {
+            var parts = ["S\(episode.seasonNumber) E\(episode.episodeNumber)"]
+            if !hidesEpisodeTitles, !episode.name.isEmpty {
+                parts.append("\u{201C}\(episode.name)\u{201D}")
+            }
+            if let date = episode.airDate.flatMap({ DateUtils.inputFormatter.date(from: $0) }) {
+                let style = withWeekday
+                    ? date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().locale(locale))
+                    : date.formatted(.dateTime.month(.abbreviated).day().year().locale(locale))
+                parts.append(style)
+            }
+            return parts.joined(separator: " · ")
+        }
+        if let next = show.nextEpisodeToAir {
+            label = "Next episode"
+            detail = describe(next, withWeekday: true)
+        } else if let last = show.lastEpisodeToAir {
+            label = "Last aired"
+            detail = describe(last, withWeekday: false)
+        } else {
+            return nil
+        }
+    }
+}
