@@ -15,12 +15,25 @@ struct SearchView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if viewModel.trimmedQuery.isEmpty {
-                        // Suggestions / Default State
-                        if viewModel.suggestedCollections.isEmpty {
-                             ContentUnavailableView("Search", systemImage: "magnifyingglass", description: Text("Find your favorite movies and TV shows."))
-                                .padding(.top, 40)
-                        } else {
+                        let history = viewModel.history
+                        if !history.searches.isEmpty {
+                            RecentSearchesSection(searches: history.searches) { query in
+                                viewModel.query = query
+                            } onClear: {
+                                history.clearSearches()
+                            }
+                        }
+                        if !history.viewed.isEmpty {
+                            RecentlyViewedSection(items: history.viewed) {
+                                history.clearViewed()
+                            }
+                        }
+                        if !viewModel.suggestedCollections.isEmpty {
                             suggestions
+                        } else if history.searches.isEmpty && history.viewed.isEmpty {
+                            ContentUnavailableView("Search", systemImage: "magnifyingglass",
+                                                   description: Text("Find movies, TV shows and people."))
+                                .padding(.top, 40)
                         }
                     } else if viewModel.results.items.isEmpty {
                         if viewModel.isAwaitingResults {
@@ -48,6 +61,9 @@ struct SearchView: View {
                         LazyVStack(spacing: 0) {
                             ForEach(viewModel.rowModels()) { row in
                                 SearchResultRow(model: row)
+                                    .simultaneousGesture(TapGesture().onEnded {
+                                        viewModel.recordCurrentSearch()
+                                    })
                                     .accessibilityIdentifier("search.result")
                                 Divider()
                                     .padding(.leading, 70)
@@ -63,8 +79,11 @@ struct SearchView: View {
             .searchable(
                 text: $viewModel.query,
                 placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Search movies & TV shows"
+                prompt: "Movies, TV shows and people"
             )
+            .onSubmit(of: .search) {
+                viewModel.recordSubmittedSearch()
+            }
             .searchScopes($viewModel.scope, activation: .onTextEntry) {
                 ForEach(SearchScope.allCases) { scope in
                     Text(scope.title).tag(scope)

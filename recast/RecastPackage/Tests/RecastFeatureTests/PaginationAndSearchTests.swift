@@ -155,6 +155,46 @@ struct SearchViewModelTests {
         #expect(viewModel.results.items.map(\.id) == ["p-3"])
     }
 
+    private func isolatedHistory() throws -> RecentHistoryStore {
+        let name = "SearchHistory-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defaults.removePersistentDomain(forName: name)
+        return RecentHistoryStore(defaults: defaults)
+    }
+
+    @Test("Opening a result records the search; typing alone doesn't")
+    func openingResultRecordsSearch() async throws {
+        let history = try isolatedHistory()
+        let viewModel = SearchViewModel(client: makeClient(), debounce: .zero, history: history)
+        viewModel.query = "dun"
+        await viewModel.searchCurrentQuery()
+        viewModel.query = "dune"
+        await viewModel.searchCurrentQuery()
+        #expect(history.searches.isEmpty)
+
+        viewModel.recordCurrentSearch()
+        #expect(history.searches == ["dune"])
+    }
+
+    @Test("A result opened while a newer query is still being typed isn't recorded under it")
+    func staleResultsAreNotRecorded() async throws {
+        let history = try isolatedHistory()
+        let viewModel = SearchViewModel(client: makeClient(), debounce: .zero, history: history)
+        viewModel.query = "dune"
+        await viewModel.searchCurrentQuery()
+        viewModel.query = "dune part"
+        viewModel.recordCurrentSearch()
+        #expect(history.searches.isEmpty)
+    }
+
+    @Test func pressingSearchRecordsTheTypedQuery() throws {
+        let history = try isolatedHistory()
+        let viewModel = SearchViewModel(client: makeClient(), debounce: .zero, history: history)
+        viewModel.query = "  fargo "
+        viewModel.recordSubmittedSearch()
+        #expect(history.searches == ["fargo"])
+    }
+
     @Test func clearingQueryClearsResults() async {
         let viewModel = SearchViewModel(client: makeClient(), debounce: .zero)
         viewModel.query = "dune"

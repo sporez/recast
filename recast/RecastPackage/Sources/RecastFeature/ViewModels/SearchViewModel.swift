@@ -35,12 +35,15 @@ final class SearchViewModel {
     @ObservationIgnored private let client: any TMDBClient
     @ObservationIgnored private let debounce: Duration
     @ObservationIgnored private let loadSettings: @MainActor () -> DiscoverSettings
+    let history: RecentHistoryStore
 
     init(client: any TMDBClient = TMDBService.shared, debounce: Duration = .milliseconds(400),
-         loadSettings: @escaping @MainActor () -> DiscoverSettings = { SettingsStore.shared.discover }) {
+         loadSettings: @escaping @MainActor () -> DiscoverSettings = { SettingsStore.shared.discover },
+         history: RecentHistoryStore = .shared) {
         self.client = client
         self.debounce = debounce
         self.loadSettings = loadSettings
+        self.history = history
         self.results = PagedResults(fetcher: { _ in .init(items: [], totalPages: 0) })
     }
 
@@ -149,6 +152,18 @@ final class SearchViewModel {
         let (movieList, tvList) = await (movies, shows)
         movieGenres = movieList?.namesByID ?? movieGenres
         tvGenres = tvList?.namesByID ?? tvGenres
+    }
+
+    /// Saves the search whose results are showing, when the user opens one of them.
+    /// Typing alone never records anything.
+    func recordCurrentSearch() {
+        guard !activeQuery.isEmpty, activeQuery == trimmedQuery else { return }
+        history.recordSearch(activeQuery)
+    }
+
+    /// Saves the typed query when the user presses Search (even before results arrive).
+    func recordSubmittedSearch() {
+        history.recordSearch(trimmedQuery)
     }
 
     func rowModels() -> [SearchResultRowModel] {
