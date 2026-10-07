@@ -138,3 +138,19 @@ struct SearchViewModelTests {
         #expect(client.calls.isEmpty)
     }
 }
+
+@MainActor
+@Suite("Search suggestions")
+struct SearchSuggestionTests {
+    @Test("A suggestion row with the same name as a Discover row shows the same list")
+    func upcomingMoviesMatchesDiscover() throws {
+        let settings = DiscoverSettings.defaultSettings()
+        let viewModel = SearchViewModel(client: StubTMDBClient { _, _ in JSON.page([]) }, loadSettings: { settings })
+        let discoverTitles = Set(DiscoverListDefinition.allLists.map(\.title))
+
+        for option in viewModel.suggestionOptions() where discoverTitles.contains(option.title) {
+            let definition = try #require(DiscoverListDefinition.allLists.first { $0.title == option.title })
+            #expect(option.endpoint == definition.endpoint(using: settings), "\(option.title)")
+        }
+    }
+}

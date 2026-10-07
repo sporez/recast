@@ -210,6 +210,73 @@ struct DiscoverListDefinition: Codable, Equatable, Identifiable, Hashable {
     }
 }
 
+extension DiscoverListDefinition {
+    /// The TMDB request behind this list, using the user's date range and popularity filter.
+    /// nil for account lists, which DiscoverViewModel loads separately.
+    func endpoint(using settings: DiscoverSettings) -> TMDBEndpoint? {
+        let listId = id
+        switch endpointName {
+        case "popularTV":
+            return .popularTV
+        case "popularMovies":
+            return .popularMovies
+        case "onTheAirTV":
+            return .onTheAirTV
+        case "airingTodayTV":
+            return .airingTodayTV
+        case "nowPlayingMovies":
+            return .nowPlayingMovies
+        case "upcomingMovies":
+            return .upcomingMovies
+        case "trendingMovies":
+            return .trendingMovies
+        case "trendingTV":
+            return .trendingTV
+        case "topRatedMovies":
+            return .topRatedMovies
+        case "topRatedTV":
+            return .topRatedTV
+        case "discoverMoviesRecent":
+            let dateRange = settings.dateRange(for: listId) ?? .past30Days
+            let range = dateRange.dateRange
+            return .discoverMovies(releaseDateGte: range.gte, releaseDateLte: range.lte, sortBy: "primary_release_date.desc", voteCountGte: 50, popularityGte: nil)
+        case "discoverMoviesUpcoming":
+            let dateRange = settings.dateRange(for: listId) ?? .next30Days
+            let range = dateRange.dateRange
+            // Upcoming movies won't have votes yet, so no vote filter
+            return .discoverMovies(
+                releaseDateGte: range.gte, 
+                releaseDateLte: range.lte, 
+                sortBy: "popularity.desc", // Sort by popularity for better discovery
+                voteCountGte: nil,
+                popularityGte: settings.upcomingPopularityThreshold
+            )
+        case "discoverTVRecent":
+            let dateRange = settings.dateRange(for: listId) ?? .past30Days
+            let range = dateRange.dateRange
+            return .discoverTV(airDateGte: range.gte, airDateLte: range.lte, sortBy: "first_air_date.desc", voteCountGte: 20, popularityGte: nil)
+        case "discoverTVUpcoming":
+            let dateRange = settings.dateRange(for: listId) ?? .next30Days
+            let range = dateRange.dateRange
+            // Upcoming shows won't have votes yet, so no vote filter
+            return .discoverTV(
+                airDateGte: range.gte, 
+                airDateLte: range.lte, 
+                sortBy: "popularity.desc", // Sort by popularity for better discovery
+                voteCountGte: nil,
+                popularityGte: settings.upcomingPopularityThreshold
+            )
+        case "accountFavorites", "accountWatchlist":
+            // These are handled by fetchMixedSection
+            return nil
+        default:
+            // A typo or new list definition shouldn't silently show the wrong data
+            Log.data.error("No endpoint for discover list \(endpointName, privacy: .public)")
+            return nil
+        }
+    }
+}
+
 // MARK: - Unified Settings Item
 
 /// Represents either a standard discover list or a custom user list in settings

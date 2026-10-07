@@ -12,10 +12,13 @@ final class SearchViewModel {
 
     @ObservationIgnored private let client: any TMDBClient
     @ObservationIgnored private let debounce: Duration
+    @ObservationIgnored private let loadSettings: @MainActor () -> DiscoverSettings
 
-    init(client: any TMDBClient = TMDBService.shared, debounce: Duration = .milliseconds(400)) {
+    init(client: any TMDBClient = TMDBService.shared, debounce: Duration = .milliseconds(400),
+         loadSettings: @escaping @MainActor () -> DiscoverSettings = { SettingsStore.shared.discover }) {
         self.client = client
         self.debounce = debounce
+        self.loadSettings = loadSettings
         self.results = PagedResults(fetcher: { _ in .init(items: [], totalPages: 0) })
     }
 
@@ -58,22 +61,39 @@ final class SearchViewModel {
         await results.loadNextPage()
     }
 
+    struct SuggestionOption {
+        let title: String
+        let endpoint: TMDBEndpoint
+        let isMovie: Bool
+    }
+
+    /// Rows the empty Search screen picks from. Rows that share a name with a Discover row
+    /// use that row's definition (date range and filters), so the same name means the same list.
+    func suggestionOptions() -> [SuggestionOption] {
+        let settings = loadSettings()
+        func discover(_ id: String, isMovie: Bool) -> SuggestionOption? {
+            guard let definition = DiscoverListDefinition.find(byId: id),
+                  let endpoint = definition.endpoint(using: settings) else { return nil }
+            return SuggestionOption(title: definition.title, endpoint: endpoint, isMovie: isMovie)
+        }
+        return [
+            discover("trending-movies", isMovie: true),
+            discover("popular-movies", isMovie: true),
+            discover("top-rated-movies", isMovie: true),
+            SuggestionOption(title: "Now Playing", endpoint: .nowPlayingMovies, isMovie: true),
+            discover("upcoming-movies", isMovie: true),
+            SuggestionOption(title: "Trending TV", endpoint: .trendingTV, isMovie: false),
+            discover("popular-tv", isMovie: false),
+            SuggestionOption(title: "Top Rated TV", endpoint: .topRatedTV, isMovie: false),
+            SuggestionOption(title: "On The Air", endpoint: .onTheAirTV, isMovie: false),
+            SuggestionOption(title: "Airing Today", endpoint: .airingTodayTV, isMovie: false),
+        ].compactMap { $0 }
+    }
+
     func loadSuggestionsIfNeeded() async {
         guard suggestedCollections.isEmpty else { return }
 
-        let options: [(title: String, endpoint: TMDBEndpoint, isMovie: Bool)] = [
-            ("Trending Movies", .trendingMovies, true),
-            ("Popular Movies", .popularMovies, true),
-            ("Top Rated Movies", .topRatedMovies, true),
-            ("Now Playing", .nowPlayingMovies, true),
-            ("Upcoming Movies", .upcomingMovies, true),
-            ("Trending TV", .trendingTV, false),
-            ("Popular TV Shows", .popularTV, false),
-            ("Top Rated TV", .topRatedTV, false),
-            ("On The Air", .onTheAirTV, false),
-            ("Airing Today", .airingTodayTV, false),
-        ]
-        let selected = Array(options.shuffled().prefix(3))
+        let selected = Array(suggestionOptions().shuffled().prefix(3))
         let client = self.client
 
         // Fetch the three collections concurrently, then restore the chosen order
