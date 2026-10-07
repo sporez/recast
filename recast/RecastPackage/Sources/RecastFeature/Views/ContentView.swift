@@ -9,18 +9,21 @@ public struct ContentView: View {
     public var body: some View {
         TabView(selection: selectionBinding) {
             DiscoverView()
+                .offlineBanner()
                 .tabItem {
                     Label("Discover", systemImage: "film")
                 }
                 .tag(AppTab.discover)
             
             SearchView(searchActivationToken: searchActivationToken)
+                .offlineBanner()
                 .tabItem {
                     Label("Search", systemImage: "magnifyingglass")
                 }
                 .tag(AppTab.search)
             
             ListsView()
+                .offlineBanner()
                 .tabItem {
                     Label("Lists", systemImage: "square.stack.3d.down.right")
                 }

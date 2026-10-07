@@ -256,6 +256,9 @@ actor TMDBService {
     }()
 
     private static let maxRetries = 2
+    /// Mirrors `NetworkStatus.isShowingSavedData` so successful requests only hop to the
+    /// main actor when there's a banner to clear
+    private var isServingSavedData = false
 
     private init() {
         decoder = JSONDecoder()
@@ -279,6 +282,10 @@ actor TMDBService {
             // Pull-to-refresh (bypassCache) still reports the failure.
             if !bypassCache, Self.isUnreachable(error), let stale: T = await cache.get(endpoint, allowExpired: true) {
                 Log.network.info("Serving cached \(endpoint.path) after: \(error.localizedDescription)")
+                if !isServingSavedData {
+                    isServingSavedData = true
+                    await NetworkStatus.shared.servedSavedData()
+                }
                 return stale
             }
             throw error
@@ -367,6 +374,10 @@ actor TMDBService {
                 throw TMDBError.invalidResponse
             }
             if (200...299).contains(http.statusCode) {
+                if isServingSavedData {
+                    isServingSavedData = false
+                    await NetworkStatus.shared.requestSucceeded()
+                }
                 return data
             }
 

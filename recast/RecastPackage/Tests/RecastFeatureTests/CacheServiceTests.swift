@@ -106,3 +106,25 @@ struct CacheServiceFallbackTests {
         #expect(!TMDBService.isUnreachable(TMDBError.decodingError))
     }
 }
+
+@MainActor
+@Suite("Offline status")
+struct NetworkStatusTests {
+    @Test("Serving saved data shows the banner; the next request that gets through clears it")
+    func savedDataThenSuccess() {
+        let status = NetworkStatus()
+        #expect(!status.isShowingSavedData)
+        status.servedSavedData()
+        #expect(status.isShowingSavedData)
+        status.requestSucceeded()
+        #expect(!status.isShowingSavedData)
+    }
+
+    @Test("Only connectivity failures and server errors fall back to saved data")
+    func unreachableErrors() {
+        #expect(TMDBService.isUnreachable(URLError(.notConnectedToInternet)))
+        #expect(TMDBService.isUnreachable(TMDBError.http(status: 503, message: nil)))
+        #expect(!TMDBService.isUnreachable(TMDBError.http(status: 401, message: nil)))
+        #expect(!TMDBService.isUnreachable(URLError(.cancelled)))
+    }
+}

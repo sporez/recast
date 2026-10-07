@@ -45,6 +45,24 @@ final class ScreenTourTests: XCTestCase {
         snap("s04-settings-about")
     }
 
+    /// The offline banner, forced on with `-uitest-offline`.
+    @MainActor
+    func testOfflineBannerTour() throws {
+        app = XCUIApplication()
+        app.launchArguments += ["-uitest-api-key", "screen-tour-placeholder", "-uitest-offline", "1"]
+        app.launch()
+        let done = app.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 8) {
+            done.tap()
+            pause(1)
+        }
+        pause(1)
+        snap("s05-offline-discover")
+        app.tabBars.buttons["Lists"].firstMatch.tap()
+        pause(1)
+        snap("s06-offline-lists")
+    }
+
     @MainActor
     func testTour() throws {
         app = XCUIApplication()
