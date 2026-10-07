@@ -186,10 +186,10 @@ final class MediaAccountModel {
                 endpoint: .addToWatchlist(accountId: accountId, sessionId: session.sessionId),
                 body: WatchlistRequest(mediaType: mediaType.rawValue, mediaId: mediaId, watchlist: newValue))
             await client.invalidateUserCache()
-            successMessage = newValue ? "Added to Watch Later" : "Removed from Watch Later"
+            successMessage = newValue ? "Added to Watchlist" : "Removed from Watchlist"
         } catch {
             isWatchlist = !newValue
-            report("Couldn't update Watch Later", error)
+            report("Couldn't update Watchlist", error)
         }
     }
 

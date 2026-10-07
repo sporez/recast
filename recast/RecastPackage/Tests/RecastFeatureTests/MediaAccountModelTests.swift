@@ -101,6 +101,16 @@ struct MediaAccountModelTests {
         #expect(client.invalidations == 2)
     }
 
+    @Test("The watchlist is called Watchlist everywhere")
+    func watchlistNaming() async {
+        let client = StubTMDBClient { _, _ in JSON.ok }
+        let model = makeModel(client)
+        await model.toggleWatchlist()
+        #expect(model.successMessage == "Added to Watchlist")
+        #expect(ListType.watchlist.title == "Watchlist")
+        #expect(DiscoverListDefinition.find(byId: "my-watchlist")?.title == "Watchlist")
+    }
+
     @Test("A half-point rating is kept exactly, and rating never deletes")
     func halfPointRatingIsKept() async {
         let client = StubTMDBClient { _, _ in JSON.ok }

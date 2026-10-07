@@ -22,7 +22,7 @@ struct MediaListMenu: View {
                     Button {
                         Task { await account.toggleWatchlist() }
                     } label: {
-                        Label(account.isWatchlist ? "Remove from Watch Later" : "Add to Watch Later",
+                        Label(account.isWatchlist ? "Remove from Watchlist" : "Add to Watchlist",
                               systemImage: account.isWatchlist ? "bookmark.fill" : "bookmark")
                     }
                     .disabled(account.isPending(.watchlist))

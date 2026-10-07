@@ -187,7 +187,7 @@ struct DiscoverListDefinition: Codable, Equatable, Identifiable, Hashable {
         // Account lists - combined movies + TV (requires authentication)
         DiscoverListDefinition(
             id: "my-favorites",
-            title: "My Favorites",
+            title: "Favorites",
             endpointName: "accountFavorites",
             type: .mixed,
             showRating: false,
@@ -196,7 +196,7 @@ struct DiscoverListDefinition: Codable, Equatable, Identifiable, Hashable {
         ),
         DiscoverListDefinition(
             id: "my-watchlist",
-            title: "My Watchlist",
+            title: "Watchlist",
             endpointName: "accountWatchlist",
             type: .mixed,
             showRating: false,

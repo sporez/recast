@@ -88,7 +88,7 @@ public enum ListType: Identifiable, Equatable, Hashable, Sendable {
     public var title: String {
         switch self {
         case .favorites: return "Favorites"
-        case .watchlist: return "Watch Later"
+        case .watchlist: return "Watchlist"
         case .custom(let list): return list.name
         }
     }
