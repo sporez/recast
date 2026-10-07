@@ -3,6 +3,7 @@ import SwiftUI
 struct PersonDetailView: View {
     let id: Int
     @State private var viewModel: PersonDetailViewModel
+    private var settings = SettingsStore.shared
     
     init(id: Int) {
         self.id = id
@@ -144,6 +145,11 @@ struct PersonDetailView: View {
                         }
                     }
                     
+
+                    FilmographyView(cast: viewModel.castCredits, crew: viewModel.crewCredits,
+                                    knownForDepartment: person.knownForDepartment,
+                                    spoilers: settings.spoilers)
+
                 } else if viewModel.isLoading {
                     ProgressView()
                         .frame(maxWidth: .infinity, minHeight: 300)
