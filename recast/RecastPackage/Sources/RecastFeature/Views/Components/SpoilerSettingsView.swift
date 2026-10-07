@@ -132,23 +132,18 @@ struct SpoilerSettingsView: View {
             .navigationTitle("Spoiler Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Toggles apply as they change, so closing is the only action needed
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         dismiss()
                     } label: {
                         Image(systemName: "xmark")
                     }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                     Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "checkmark")
-                            .fontWeight(.bold)
-                    }
+                    .accessibilityLabel("Close")
                 }
             }
         }
+        .presentationDragIndicator(.visible)
     }
     
     private func redactedString(length: Int) -> String {
