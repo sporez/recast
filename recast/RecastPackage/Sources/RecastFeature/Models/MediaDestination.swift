@@ -18,12 +18,31 @@ struct MediaPreview: Hashable, Sendable {
 
 /// The title a person page was opened from, so it can show "In Friends as Chandler Bing".
 struct CreditContext: Hashable, Sendable {
+    enum Kind: Hashable, Sendable {
+        case cast, crew
+    }
+
     let titleID: Int
     let titleType: MediaType
     let title: String
-    /// Character or job on that title
+    /// Character for cast, job for crew
     let role: String?
     let episodeCount: Int?
+    var kind: Kind = .cast
+
+    /// "In Friends as Chandler Bing · 236 episodes", or "Thor: Ragnarok · Director" for crew.
+    /// Spoiler settings can hide TV character names and episode counts.
+    func summary(hidingCharacterNames: Bool = false, hidingEpisodeCounts: Bool = false) -> String {
+        let episodes = hidingEpisodeCounts ? nil : episodeCount.map { $0 == 1 ? "1 episode" : "\($0) episodes" }
+        switch kind {
+        case .cast:
+            let showsCharacter = !(hidingCharacterNames && titleType == .tv)
+            let lead = [showsCharacter ? role.map { "In \(title) as \($0)" } : nil].compactMap { $0 }.first ?? "In \(title)"
+            return [lead, episodes].compactMap { $0 }.joined(separator: " · ")
+        case .crew:
+            return [title, role, episodes].compactMap { $0 }.joined(separator: " · ")
+        }
+    }
 }
 
 /// The title whose credits are listed (e.g. a cast row), used to build `CreditContext`.
@@ -32,10 +51,11 @@ struct CreditSource: Hashable, Sendable {
     let type: MediaType
     let title: String
 
-    func context(role: String?, episodeCount: Int?) -> CreditContext {
+    func context(role: String?, episodeCount: Int?, kind: CreditContext.Kind = .cast) -> CreditContext {
         CreditContext(titleID: id, titleType: type, title: title,
                       role: role?.isEmpty == false ? role : nil,
-                      episodeCount: (episodeCount ?? 0) > 0 ? episodeCount : nil)
+                      episodeCount: (episodeCount ?? 0) > 0 ? episodeCount : nil,
+                      kind: kind)
     }
 }
 
@@ -85,8 +105,8 @@ struct MediaDestinationView: View {
             MovieDetailView(id: id)
         case .tv(let id, _):
             TVDetailView(id: id)
-        case .person(let id, _):
-            PersonDetailView(id: id)
+        case .person(let id, let context):
+            PersonDetailView(id: id, context: context)
         }
     }
 }

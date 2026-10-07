@@ -27,4 +27,22 @@ struct MediaDestinationTests {
         #expect(context.role == nil)
         #expect(context.episodeCount == nil)
     }
+
+    @Test func castContextSummary() {
+        let context = CreditSource(id: 1668, type: .tv, title: "Friends").context(role: "Chandler Bing", episodeCount: 236)
+        #expect(context.summary() == "In Friends as Chandler Bing · 236 episodes")
+        #expect(context.summary(hidingCharacterNames: true) == "In Friends · 236 episodes")
+        #expect(context.summary(hidingEpisodeCounts: true) == "In Friends as Chandler Bing")
+    }
+
+    @Test("Movie character names aren't treated as TV spoilers")
+    func movieCharacterStaysVisible() {
+        let context = CreditSource(id: 10096, type: .movie, title: "17 Again").context(role: "Mike O'Donnell", episodeCount: nil)
+        #expect(context.summary(hidingCharacterNames: true) == "In 17 Again as Mike O'Donnell")
+    }
+
+    @Test func crewContextSummary() {
+        let context = CreditSource(id: 284053, type: .movie, title: "Thor: Ragnarok").context(role: "Director", episodeCount: nil, kind: .crew)
+        #expect(context.summary() == "Thor: Ragnarok · Director")
+    }
 }

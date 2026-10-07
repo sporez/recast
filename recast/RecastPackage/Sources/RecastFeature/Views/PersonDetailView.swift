@@ -2,14 +2,17 @@ import SwiftUI
 
 struct PersonDetailView: View {
     let id: Int
+    /// The title this page was opened from, if any
+    let context: CreditContext?
     @State private var viewModel: PersonDetailViewModel
     private var settings = SettingsStore.shared
     @State private var isBiographyExpanded = false
     /// The name moves into the bar once the header has scrolled away
     @State private var showsBarTitle = false
     
-    init(id: Int) {
+    init(id: Int, context: CreditContext? = nil) {
         self.id = id
+        self.context = context
         _viewModel = State(initialValue: PersonDetailViewModel(id: id))
     }
     
@@ -68,7 +71,21 @@ struct PersonDetailView: View {
                         }
                     }
                     .padding(.top)
-                    
+
+                    if let context {
+                        Label {
+                            Text(context.summary(hidingCharacterNames: settings.spoilers.hideCharacterNames,
+                                                 hidingEpisodeCounts: settings.spoilers.hideEpisodeCounts))
+                        } icon: {
+                            Image(systemName: context.titleType == .tv ? "tv" : "film")
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(.quaternary, in: Capsule())
+                    }
+
                     // Biography
                     if let biography = person.biography, !biography.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
