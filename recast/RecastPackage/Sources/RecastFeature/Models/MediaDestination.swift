@@ -111,11 +111,19 @@ struct MediaDestinationView: View {
     }
 }
 
+/// The full Cast & Crew screen for a title.
+struct CastCrewDestination: Hashable {
+    let source: CreditSource
+}
+
 extension View {
-    /// Pushes movie, TV and person pages for `MediaDestination` values.
+    /// Pushes movie, TV and person pages for `MediaDestination` values, and Cast & Crew.
     func mediaDestinations() -> some View {
         navigationDestination(for: MediaDestination.self) { destination in
             MediaDestinationView(destination: destination)
+        }
+        .navigationDestination(for: CastCrewDestination.self) { destination in
+            CastCrewView(source: destination.source)
         }
     }
 }

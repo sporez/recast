@@ -5,17 +5,35 @@ struct CastRowView: View {
     var settings: SpoilerSettings = SpoilerSettings()
     /// The title these credits belong to, passed on so the person page can say "In … as …"
     var source: CreditSource?
-    
+
+    /// Top-billed names shown in the row; everyone is on the Cast & Crew screen
+    static let rowLimit = 15
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Cast")
-                .font(.headline)
-                .padding(.horizontal)
-                .accessibilityAddTraits(.isHeader)
-            
+            HStack {
+                Text("Cast")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if let source {
+                    NavigationLink(value: CastCrewDestination(source: source)) {
+                        HStack(spacing: 4) {
+                            Text("Cast & Crew")
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.bold))
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal)
+
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 16) {
-                    ForEach(cast) { member in
+                LazyHStack(alignment: .top, spacing: 16) {
+                    ForEach(cast.prefix(Self.rowLimit)) { member in
                         NavigationLink(value: MediaDestination.person(
                             member.id, context: source?.context(role: member.displayRole, episodeCount: member.episodeCount))) {
                             VStack {
@@ -34,7 +52,8 @@ struct CastRowView: View {
                                 
                                 Text(member.name)
                                     .font(.caption.weight(.medium))
-                                    .lineLimit(1)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.center)
                                     .foregroundStyle(.primary)
                                 
                                 if settings.hideCharacterNames {
@@ -69,6 +88,29 @@ struct CastRowView: View {
                         }
                         .buttonStyle(PlainButtonStyle())
                         .accessibilityIdentifier("cast.member")
+                    }
+                    if let source, cast.count > Self.rowLimit {
+                        NavigationLink(value: CastCrewDestination(source: source)) {
+                            VStack(spacing: 8) {
+                                Circle()
+                                    .fill(.quaternary)
+                                    .frame(width: 80, height: 80)
+                                    .overlay {
+                                        Image(systemName: "person.2.fill")
+                                            .font(.title2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                Text("See All")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                Text("\(cast.count) people")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(width: 90)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("See all \(cast.count) cast members")
                     }
                 }
                 .padding(.horizontal)
