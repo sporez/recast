@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Toolbar menu for favorites, watchlist and custom lists on detail screens.
+/// Toolbar save button on detail screens: tap toggles the watchlist; long-press opens the
+/// full menu (favorites, watchlist, custom lists).
 struct MediaListMenu: View {
     let account: MediaAccountModel
     let onLoginRequired: () -> Void
@@ -41,15 +42,20 @@ struct MediaListMenu: View {
                     }
                 }
             } label: {
-                Image(systemName: account.isInAnyList ? "checkmark.circle.fill" : "plus.circle")
+                Image(systemName: account.isWatchlist ? "bookmark.fill" : "bookmark")
+            } primaryAction: {
+                Task { await account.toggleWatchlist() }
             }
-            .accessibilityLabel(account.isInAnyList ? "Saved to your lists" : "Add to a list")
+            .disabled(account.isPending(.watchlist))
+            .accessibilityLabel("Watchlist")
+            .accessibilityValue(account.isWatchlist ? "On your watchlist" : "Not on your watchlist")
+            .accessibilityHint("Double-tap to add or remove. Touch and hold for favorites and lists.")
             .accessibilityIdentifier("detail.save")
         } else {
             Button(action: onLoginRequired) {
-                Image(systemName: "plus.circle")
+                Image(systemName: "bookmark")
             }
-            .accessibilityLabel("Sign in to add to lists")
+            .accessibilityLabel("Sign in to save to your watchlist")
             .accessibilityIdentifier("detail.save")
         }
     }
