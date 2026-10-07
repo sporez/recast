@@ -75,8 +75,18 @@ struct DetailHeaderView: View {
                             if showsScore {
                                 switch ScoreDisplay(voteAverage: voteAverage, voteCount: voteCount) {
                                 case .rated(let score):
-                                    CircularRatingView(rating: score)
-                                        .frame(width: 40, height: 40)
+                                    VStack(spacing: 2) {
+                                        CircularRatingView(rating: score)
+                                            .frame(width: 40, height: 40)
+                                        Text(ScoreDisplay.voteCountText(voteCount))
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .fixedSize()
+                                    }
+                                case .tooFewVotes:
+                                    Text("Not enough ratings")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 case .unrated:
                                     Text("No ratings yet")
                                         .font(.caption)

@@ -86,7 +86,7 @@ struct BackdropCard: View {
                             } icon: {
                                 Image(systemName: "star.fill")
                                     .font(.caption2)
-                                    .foregroundStyle(.yellow)
+                                    .foregroundStyle(.orange) // Same star colour as poster cards
                             }
                         }
                         
