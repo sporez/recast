@@ -46,7 +46,7 @@ struct PosterCard: View {
                     Rectangle()
                         .fill(.ultraThinMaterial)
                         .overlay {
-                            Image(systemName: type == .tv ? "tv" : "film")
+                            Image(systemName: type == .person ? "person.fill" : type == .tv ? "tv" : "film")
                                 .font(.title2)
                                 .foregroundStyle(.tertiary)
                         }
@@ -131,7 +131,7 @@ extension PosterCard {
     }
 
     var accessibilityDescription: String {
-        var parts = [title, type == .tv ? "TV show" : "Movie"]
+        var parts = [title, type == .person ? "Person" : type == .tv ? "TV show" : "Movie"]
         if let subtitle {
             parts.append(subtitle)
         }

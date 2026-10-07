@@ -154,3 +154,38 @@ struct SearchSuggestionTests {
         }
     }
 }
+
+@Suite("Search results")
+struct SearchResultTests {
+    static let multiSearch = #"""
+    {"page": 1, "total_pages": 1, "total_results": 3, "results": [
+        {"media_type": "movie", "id": 1, "title": "Midsommar", "poster_path": "/m.jpg", "vote_average": 7.1},
+        {"media_type": "movie", "id": 2, "title": "A Festival Short", "poster_path": null, "vote_average": 0},
+        {"media_type": "person", "id": 3, "name": "Florence Pugh", "profile_path": "/f.jpg",
+         "known_for_department": "Acting",
+         "known_for": [{"media_type": "movie", "id": 1, "title": "Midsommar"}, {"media_type": "tv", "id": 9, "name": "The Little Drummer Girl"}]},
+        {"media_type": "movie", "id": 4, "title": "", "poster_path": "/x.jpg"}
+    ]}
+    """#
+
+    @Test("People and poster-less titles are kept; untitled results are not")
+    func peopleAndPosterlessTitlesAreKept() throws {
+        let response = try JSONDecoder().decode(TMDBResponse<SearchResult>.self, from: Data(Self.multiSearch.utf8))
+        let items = response.results.compactMap(SearchItem.init)
+        #expect(items.map(\.id) == ["m-1", "m-2", "p-3"])
+        guard case .person(let person) = items[2] else {
+            Issue.record("Expected a person")
+            return
+        }
+        #expect(person.knownForDepartment == "Acting")
+        #expect(person.knownFor.compactMap(\.titleOrName) == ["Midsommar", "The Little Drummer Girl"])
+    }
+
+    @Test("Search results with people still round-trip through the cache")
+    func personResultsEncodeForCache() throws {
+        let response = try JSONDecoder().decode(TMDBResponse<SearchResult>.self, from: Data(Self.multiSearch.utf8))
+        let reencoded = try JSONEncoder().encode(response)
+        let decoded = try JSONDecoder().decode(TMDBResponse<SearchResult>.self, from: reencoded)
+        #expect(decoded.results.compactMap(SearchItem.init).map(\.id) == ["m-1", "m-2", "p-3"])
+    }
+}

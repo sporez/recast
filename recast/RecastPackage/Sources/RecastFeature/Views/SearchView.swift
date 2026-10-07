@@ -78,6 +78,17 @@ struct SearchView: View {
                                         showRating: true
                                     )
                                     .accessibilityIdentifier("search.result")
+                                case .person(let person):
+                                    PosterCard(
+                                        title: person.name,
+                                        subtitle: person.knownForDepartment,
+                                        posterPath: person.profilePath,
+                                        voteAverage: 0,
+                                        type: .person,
+                                        id: person.id,
+                                        showRating: false
+                                    )
+                                    .accessibilityIdentifier("search.result")
                                 }
                             }
                         }
@@ -140,6 +151,9 @@ struct SearchView: View {
                                         id: show.id,
                                         type: .tv
                                     )
+                                case .person:
+                                    // Suggestion rows only hold titles
+                                    EmptyView()
                                 }
                             }
                         }

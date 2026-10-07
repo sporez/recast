@@ -136,22 +136,27 @@ struct DiscoveryCollection: Identifiable, Sendable {
 enum SearchItem: Identifiable, Sendable {
     case movie(Movie)
     case tv(TVShow)
+    case person(PersonSearchResult)
 
-    /// Keeps titled movies and TV shows that have a poster; people and other types are skipped.
+    /// Keeps every movie, TV show and person that has a title or name. Titles without a
+    /// poster are kept too: in search, hiding them makes TMDB look like it has nothing.
     init?(_ result: SearchResult) {
-        if let movie = result.movie, !movie.title.isEmpty, movie.posterPath != nil {
+        if let movie = result.movie, !movie.title.isEmpty {
             self = .movie(movie)
-        } else if let tv = result.tv, !tv.name.isEmpty, tv.posterPath != nil {
+        } else if let tv = result.tv, !tv.name.isEmpty {
             self = .tv(tv)
+        } else if let person = result.person, !person.name.isEmpty {
+            self = .person(person)
         } else {
             return nil
         }
     }
-    
+
     var id: String {
         switch self {
         case .movie(let m): return "m-\(m.id)"
         case .tv(let t): return "t-\(t.id)"
+        case .person(let p): return "p-\(p.id)"
         }
     }
 }
@@ -201,8 +206,42 @@ struct SearchResult: Codable, Sendable {
     }
 }
 
-// Minimal person struct just for decoding
+/// A person in search results.
 struct PersonSearchResult: Codable, Sendable {
     let id: Int
     let name: String
+    let profilePath: String?
+    let knownForDepartment: String?
+    let knownFor: [KnownForItem]
+
+    /// One of the titles TMDB lists as what a person is known for.
+    struct KnownForItem: Codable, Sendable {
+        let id: Int
+        let title: String?
+        let name: String?
+        let mediaType: String?
+
+        var titleOrName: String? { title ?? name }
+
+        enum CodingKeys: String, CodingKey {
+            case id, title, name
+            case mediaType = "media_type"
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name
+        case profilePath = "profile_path"
+        case knownForDepartment = "known_for_department"
+        case knownFor = "known_for"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(Int.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        profilePath = try c.decodeIfPresent(String.self, forKey: .profilePath)
+        knownForDepartment = try c.decodeIfPresent(String.self, forKey: .knownForDepartment)
+        knownFor = try c.decodeIfPresent(LossyArray<KnownForItem>.self, forKey: .knownFor)?.elements ?? []
+    }
 }
