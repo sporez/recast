@@ -10,6 +10,8 @@ public struct TMDBList: Codable, Identifiable, Sendable, Equatable, Hashable {
     public let averageRating: Double?
     public let runtime: Int?
     public let isPublic: Bool
+    /// v4 lists only, e.g. "2026-10-06 14:02:11 UTC"
+    public let updatedAt: String?
     
     enum CodingKeys: String, CodingKey {
         case id, name, description, runtime
@@ -18,6 +20,7 @@ public struct TMDBList: Codable, Identifiable, Sendable, Equatable, Hashable {
         case itemCount = "item_count"
         case averageRating = "average_rating"
         case isPublic = "public"
+        case updatedAt = "updated_at"
     }
 
     // Separate key for v4 API which uses different field name
@@ -50,10 +53,12 @@ public struct TMDBList: Codable, Identifiable, Sendable, Equatable, Hashable {
         self.averageRating = try? container.decode(Double.self, forKey: .averageRating)
         self.runtime = try? container.decode(Int.self, forKey: .runtime)
         self.isPublic = (try? container.decode(Bool.self, forKey: .isPublic)) ?? true
+        self.updatedAt = try? container.decode(String.self, forKey: .updatedAt)
     }
 
     // Initializer for manual creation (like fallback from v3)
-    public init(id: Int, name: String, description: String, posterPath: String?, backdropPath: String?, itemCount: Int, averageRating: Double?, runtime: Int?, isPublic: Bool) {
+    public init(id: Int, name: String, description: String, posterPath: String?, backdropPath: String?, itemCount: Int,
+                averageRating: Double?, runtime: Int?, isPublic: Bool, updatedAt: String? = nil) {
         self.id = id
         self.name = name
         self.description = description
@@ -63,6 +68,7 @@ public struct TMDBList: Codable, Identifiable, Sendable, Equatable, Hashable {
         self.averageRating = averageRating
         self.runtime = runtime
         self.isPublic = isPublic
+        self.updatedAt = updatedAt
     }
 }
 
@@ -85,6 +91,11 @@ public enum ListType: Identifiable, Equatable, Hashable, Sendable {
         case .watchlist: return "Watch Later"
         case .custom(let list): return list.name
         }
+    }
+
+    public var isCustom: Bool {
+        if case .custom = self { return true }
+        return false
     }
 }
 

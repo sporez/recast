@@ -21,7 +21,8 @@ struct ListsViewModelTests {
         let viewModel = ListsViewModel(client: client, sessionProvider: { signedIn.withLock { $0 } ? session : nil })
 
         await viewModel.load()
-        #expect(viewModel.allLists.map(\.id) == ["favorites"])
+        // Watchlist and Favorites are always listed, even when empty
+        #expect(viewModel.allLists.map(\.id) == ["watchlist", "favorites"])
 
         signedIn.withLock { $0 = false }
         await viewModel.load()
@@ -65,8 +66,77 @@ struct ListsViewModelTests {
 
         await viewModel.load()
 
-        #expect(viewModel.allLists.map(\.id) == ["1", "2"])
+        #expect(viewModel.allLists.map(\.id) == ["watchlist", "1", "2"])
         #expect(viewModel.error == "Some lists couldn't be loaded.")
+    }
+
+    @Test("An empty custom list still shows, without fetching its items")
+    func emptyListsAreKept() async {
+        let client = StubTMDBClient { _, endpoint in
+            switch endpoint {
+            case .accountLists:
+                return JSON.page([#"{"id": 5, "name": "Weekend picks", "item_count": 0}"#])
+            case .v3ListDetails:
+                throw StubError()
+            default:
+                return JSON.page([])
+            }
+        }
+        let session = self.session
+        let viewModel = ListsViewModel(client: client, sessionProvider: { session })
+
+        await viewModel.load()
+
+        #expect(viewModel.allLists.map(\.id) == ["watchlist", "favorites", "5"])
+        #expect(viewModel.allLists.last?.count == 0)
+        #expect(client.calls.allSatisfy { if case .v3ListDetails = $0.endpoint { false } else { true } })
+    }
+
+    @Test("Counts cover the whole list; items come newest saved first, movies and shows interleaved")
+    func countsAndOrder() async {
+        let client = StubTMDBClient { _, endpoint in
+            switch endpoint {
+            case .accountWatchlistMovies:
+                return #"{"page": 1, "total_pages": 3, "total_results": 47, "results": [\#(JSON.movie(1)), \#(JSON.movie(2))]}"#
+            case .accountWatchlistTV:
+                return #"{"page": 1, "total_pages": 1, "total_results": 3, "results": [\#(JSON.show(10))]}"#
+            default:
+                return JSON.page([])
+            }
+        }
+        let session = self.session
+        let viewModel = ListsViewModel(client: client, sessionProvider: { session })
+
+        await viewModel.load()
+
+        let watchlist = viewModel.allLists.first { $0.id == "watchlist" }
+        #expect(watchlist?.count == 50)
+        #expect(watchlist?.items.map(\.listKey) == ["movie-1", "tv-10", "movie-2"])
+        let sortParams = client.calls.compactMap { $0.endpoint.queryItems.first { $0.name == "sort_by" }?.value }
+        #expect(sortParams.contains("created_at.desc"))
+    }
+
+    @Test("With list access, lists come from v4, which says when each changed")
+    func v4ListsCarryUpdatedDate() async {
+        let client = StubTMDBClient { _, endpoint in
+            switch endpoint {
+            case .v4AccountLists:
+                return JSON.page([#"{"id": 8, "name": "Neilsworrld", "number_of_items": 2, "updated_at": "2026-10-06 14:02:11 UTC"}"#])
+            case .v3ListDetails:
+                return #"{"id": 8, "name": "Neilsworrld", "items": [\#(JSON.movie(3))]}"#
+            default:
+                return JSON.page([])
+            }
+        }
+        let session = AccountSession(sessionId: "s", accountId: 1, v4AccountId: "abc")
+        let viewModel = ListsViewModel(client: client, sessionProvider: { session })
+
+        await viewModel.load()
+
+        let list = viewModel.allLists.first { $0.id == "8" }
+        #expect(list?.count == 2)
+        let today = DateUtils.inputFormatter.date(from: "2026-10-06")!
+        #expect(list?.updatedText(today: today) == "today")
     }
 }
 

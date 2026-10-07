@@ -156,8 +156,11 @@ enum TMDBEndpoint: Hashable, Sendable {
         case .accountFavoriteMovies(_, let sessionId),
              .accountFavoriteTV(_, let sessionId),
              .accountWatchlistMovies(_, let sessionId),
-             .accountWatchlistTV(_, let sessionId),
-             .accountLists(_, let sessionId),
+             .accountWatchlistTV(_, let sessionId):
+            // Newest saved first; TMDB defaults to oldest first
+            return [URLQueryItem(name: "session_id", value: sessionId),
+                    URLQueryItem(name: "sort_by", value: "created_at.desc")]
+        case .accountLists(_, let sessionId),
              .v3AddToList(_, let sessionId),
              .markFavorite(_, let sessionId),
              .addToWatchlist(_, let sessionId),

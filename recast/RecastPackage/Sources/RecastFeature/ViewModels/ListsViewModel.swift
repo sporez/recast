@@ -1,12 +1,33 @@
 import Foundation
 import Observation
 
+/// One list on the Lists tab: Watchlist, Favorites or a custom list, with what its row shows.
 struct ListSection: Identifiable, Sendable {
     let type: ListType
+    /// The first page of items, newest saved first (posters for the row come from these)
     let items: [TMDBListItem]
+    /// Total items in the list, not just the first page
+    let count: Int
+    /// When a custom list last changed (v4 lists only)
+    let updatedAt: String?
 
     /// Stable across reloads so SwiftUI keeps scroll position and animations
     var id: String { type.id }
+
+    /// Up to three posters for the row's poster fan.
+    var posterPaths: [String] {
+        Array(items.compactMap(\.posterPath).prefix(3))
+    }
+
+    /// "today", "yesterday" or "Mar 1" for when a custom list last changed.
+    func updatedText(today: Date = Date(), calendar: Calendar = .current) -> String? {
+        guard let updatedAt, let date = DateUtils.inputFormatter.date(from: String(updatedAt.prefix(10))) else { return nil }
+        if calendar.isDate(date, inSameDayAs: today) { return "today" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: today), calendar.isDate(date, inSameDayAs: yesterday) {
+            return "yesterday"
+        }
+        return DateUtils.cardDate(String(updatedAt.prefix(10)), relativeTo: today, calendar: calendar)
+    }
 }
 
 @MainActor
@@ -25,9 +46,14 @@ final class ListsViewModel {
         self.sessionProvider = sessionProvider
     }
 
+    private struct Combined: Sendable {
+        let items: [TMDBListItem]
+        let count: Int
+    }
+
     private enum FetchResult: Sendable {
-        case favorites([TMDBListItem])
-        case watchlist([TMDBListItem])
+        case favorites(Combined)
+        case watchlist(Combined)
         case custom([(list: TMDBList, items: [TMDBListItem])])
         case failed(String)
     }
@@ -43,11 +69,12 @@ final class ListsViewModel {
         isLoading = true
         defer { isLoading = false }
         let sessionId = session.sessionId
+        let v4AccountId = session.v4AccountId
         let client = self.client
 
-        var loadedFavorites: [TMDBListItem] = []
-        var loadedWatchlist: [TMDBListItem] = []
-        var loadedCustomLists: [(list: TMDBList, items: [TMDBListItem])] = []
+        var favorites: Combined?
+        var watchlist: Combined?
+        var customLists: [(list: TMDBList, items: [TMDBListItem])] = []
         var failures: [String] = []
 
         // Each group fails independently so one error doesn't hide the others
@@ -78,7 +105,10 @@ final class ListsViewModel {
 
             group.addTask {
                 do {
-                    let response: TMDBListResponse = try await client.fetch(.accountLists(accountId: accountId, sessionId: sessionId), bypassCache: forceRefresh)
+                    // v4 lists include item counts and when each list last changed
+                    let endpoint: TMDBEndpoint = v4AccountId.map { .v4AccountLists(accountId: $0) }
+                        ?? .accountLists(accountId: accountId, sessionId: sessionId)
+                    let response: TMDBListResponse = try await client.fetch(endpoint, bypassCache: forceRefresh)
                     return .custom(await Self.customListContents(response.results, client: client, bypassCache: forceRefresh))
                 } catch {
                     Log.data.error("Custom lists fetch failed: \(error.localizedDescription)")
@@ -88,9 +118,9 @@ final class ListsViewModel {
 
             for await result in group {
                 switch result {
-                case .favorites(let items): loadedFavorites = items
-                case .watchlist(let items): loadedWatchlist = items
-                case .custom(let lists): loadedCustomLists = lists
+                case .favorites(let combined): favorites = combined
+                case .watchlist(let combined): watchlist = combined
+                case .custom(let lists): customLists = lists
                 case .failed(let message): failures.append(message)
                 }
             }
@@ -98,30 +128,34 @@ final class ListsViewModel {
 
         guard !Task.isCancelled else { return }
 
-        var sections: [ListSection] = []
-        if !loadedFavorites.isEmpty {
-            sections.append(ListSection(type: .favorites, items: loadedFavorites))
-        }
-        if !loadedWatchlist.isEmpty {
-            sections.append(ListSection(type: .watchlist, items: loadedWatchlist))
-        }
-        for pair in loadedCustomLists where !pair.items.isEmpty {
-            sections.append(ListSection(type: .custom(pair.list), items: pair.items))
-        }
-
         if failures.count == 3 {
             // Nothing loaded: keep what was showing and report the failure
             error = failures.first
             return
         }
 
-        allLists = applySavedOrder(sections)
+        // Watchlist and Favorites first, then custom lists in the account's order. Empty lists
+        // are kept: an empty list is where adding starts.
+        var sections: [ListSection] = []
+        if let watchlist {
+            sections.append(ListSection(type: .watchlist, items: watchlist.items, count: watchlist.count, updatedAt: nil))
+        }
+        if let favorites {
+            sections.append(ListSection(type: .favorites, items: favorites.items, count: favorites.count, updatedAt: nil))
+        }
+        for pair in customLists {
+            sections.append(ListSection(type: .custom(pair.list), items: pair.items,
+                                        count: max(pair.list.itemCount, pair.items.count), updatedAt: pair.list.updatedAt))
+        }
+
+        allLists = sections
         error = failures.isEmpty ? nil : "Some lists couldn't be loaded."
     }
 
-    /// Movies and TV shows from a pair of account endpoints, merged into one list.
+    /// Movies and TV shows from a pair of account endpoints. Each comes newest saved first;
+    /// TMDB doesn't say when items across the two were saved, so they're interleaved.
     private nonisolated static func combined(movies: TMDBEndpoint, tv: TMDBEndpoint,
-                                             client: any TMDBClient, bypassCache: Bool) async throws -> [TMDBListItem] {
+                                             client: any TMDBClient, bypassCache: Bool) async throws -> Combined {
         async let movieResponse: TMDBResponse<Movie> = client.fetch(movies, bypassCache: bypassCache)
         async let tvResponse: TMDBResponse<TVShow> = client.fetch(tv, bypassCache: bypassCache)
         let (movieResults, tvResults) = try await (movieResponse, tvResponse)
@@ -136,7 +170,18 @@ final class ListsViewModel {
                          backdropPath: $0.backdropPath, voteAverage: $0.voteAverage, overview: $0.overview,
                          releaseDate: nil, firstAirDate: $0.firstAirDate)
         }
-        return (movieItems + tvItems).sorted { $0.id > $1.id }
+        return Combined(items: interleave(movieItems, tvItems),
+                        count: movieResults.totalResults + tvResults.totalResults)
+    }
+
+    nonisolated static func interleave<T>(_ first: [T], _ second: [T]) -> [T] {
+        var result: [T] = []
+        result.reserveCapacity(first.count + second.count)
+        for index in 0..<max(first.count, second.count) {
+            if index < first.count { result.append(first[index]) }
+            if index < second.count { result.append(second[index]) }
+        }
+        return result
     }
 
     /// Fetches every list's items concurrently, preserving the account's list order.
@@ -145,6 +190,8 @@ final class ListsViewModel {
         await withTaskGroup(of: (Int, TMDBList, [TMDBListItem]).self) { group in
             for (index, list) in lists.enumerated() {
                 group.addTask {
+                    // Empty lists have nothing to fetch
+                    guard list.itemCount > 0 else { return (index, list, []) }
                     do {
                         let detail: V3ListDetail = try await client.fetch(.v3ListDetails(listId: list.id), bypassCache: bypassCache)
                         return (index, list, detail.items)
@@ -160,20 +207,5 @@ final class ListsViewModel {
             }
             return results.sorted { $0.0 < $1.0 }.map { (list: $0.1, items: $0.2) }
         }
-    }
-
-    private func applySavedOrder(_ sections: [ListSection]) -> [ListSection] {
-        let savedOrder = UserDefaults.standard.stringArray(forKey: "ListsViewOrder") ?? []
-        guard !savedOrder.isEmpty else { return sections }
-
-        var orderedSections: [ListSection] = []
-        var remainingSections = sections
-        for id in savedOrder {
-            if let index = remainingSections.firstIndex(where: { $0.id == id }) {
-                orderedSections.append(remainingSections.remove(at: index))
-            }
-        }
-        // Append any new/remaining sections
-        return orderedSections + remainingSections
     }
 }

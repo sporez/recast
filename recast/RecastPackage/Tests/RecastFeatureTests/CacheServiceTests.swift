@@ -17,7 +17,7 @@ struct CacheServiceTests {
         let key = CacheService.cacheKey(for: .accountFavoriteMovies(accountId: 5, sessionId: "secret-session"))
         #expect(!key.contains("secret-session"))
         #expect(!key.contains("session_id"))
-        #expect(key == "/account/5/favorite/movies")
+        #expect(key == "/account/5/favorite/movies?sort_by=created_at.desc")
     }
 
     @Test func fileNameIsFixedLengthForLongKeys() {
