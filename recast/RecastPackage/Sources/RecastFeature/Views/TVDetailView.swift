@@ -140,8 +140,9 @@ struct TVDetailView: View {
                                 .padding(.horizontal, -16)
                         }
                         
-                        if !viewModel.similar.isEmpty {
-                            MediaSection(title: "Similar Shows", items: viewModel.similar, type: .tv, isCompact: false)
+                        if !viewModel.moreLikeThis.isEmpty {
+                            MediaSection(title: "More Like This", items: viewModel.moreLikeThis, type: .tv,
+                                         endpoint: viewModel.moreLikeThisEndpoint, isCompact: false)
                                 .padding(.horizontal, -16)
                         }
                     }

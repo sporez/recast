@@ -33,6 +33,17 @@ final class MovieDetailViewModel {
         videos.first
     }
 
+    /// TMDB's recommendations (based on what people watch together), or similar titles
+    /// when there are none.
+    var moreLikeThis: [Movie] {
+        recommendations.isEmpty ? similar : recommendations
+    }
+
+    /// The paged list behind More Like This, for its See All screen.
+    var moreLikeThisEndpoint: TMDBEndpoint {
+        recommendations.isEmpty ? .similarMovies(id) : .movieRecommendations(id)
+    }
+
     /// Videos for the gallery, without the one the Watch Trailer button already plays.
     var galleryVideos: [Video] {
         Array(videos.dropFirst())

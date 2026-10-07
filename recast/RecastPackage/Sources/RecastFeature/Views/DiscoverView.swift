@@ -118,10 +118,6 @@ struct DiscoverView: View {
                     SearchView()
                 }
             }
-            // Add Generic Category Destination
-            .navigationDestination(for: CategoryDestination.self) { dest in
-                CategoryView(title: dest.title, endpoint: dest.endpoint)
-            }
             // Add List Destination (for custom lists)
             .navigationDestination(for: ListDestination.self) { dest in
                 ListDetailView(listId: dest.listId, title: dest.title)

@@ -205,6 +205,21 @@ struct DetailViewModelTests {
         #expect(viewModel.galleryVideos.map(\.id) == ["c"])
     }
 
+    @Test("More Like This prefers recommendations and falls back to similar titles")
+    func moreLikeThis() async {
+        let withRecommendations = #"{"id": 1, "title": "Thor: Ragnarok", "recommendations": {"results": [\#(JSON.movie(3))]}, "similar": {"results": [\#(JSON.movie(2))]}}"#
+        let viewModel = MovieDetailViewModel(id: 1, client: StubTMDBClient { _, _ in withRecommendations })
+        await viewModel.load()
+        #expect(viewModel.moreLikeThis.map(\.id) == [3])
+        #expect(viewModel.moreLikeThisEndpoint == .movieRecommendations(1))
+
+        let similarOnly = #"{"id": 5, "name": "Show", "recommendations": {"results": []}, "similar": {"results": [\#(JSON.show(6))]}}"#
+        let tv = TVDetailViewModel(id: 5, client: StubTMDBClient { _, _ in similarOnly })
+        await tv.load()
+        #expect(tv.moreLikeThis.map(\.id) == [6])
+        #expect(tv.moreLikeThisEndpoint == .similarTV(5))
+    }
+
     @Test func videosSortTrailersFirst() {
         let videos = [
             Video(id: "a", key: "a", name: "Clip", site: "YouTube", type: "Clip", official: true, publishedAt: nil),

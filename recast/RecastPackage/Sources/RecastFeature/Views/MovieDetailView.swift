@@ -98,9 +98,9 @@ struct MovieDetailView: View {
                             CollectionCard(collection: collection)
                         }
 
-                        // Similar
-                        if !viewModel.similar.isEmpty {
-                            MediaSection(title: "Similar Movies", items: viewModel.similar, type: .movie, isCompact: false)
+                        if !viewModel.moreLikeThis.isEmpty {
+                            MediaSection(title: "More Like This", items: viewModel.moreLikeThis, type: .movie,
+                                         endpoint: viewModel.moreLikeThisEndpoint, isCompact: false)
                                 .padding(.horizontal, -16)
                         }
                     }

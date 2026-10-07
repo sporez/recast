@@ -134,5 +134,9 @@ extension View {
         .navigationDestination(for: CollectionDestination.self) { destination in
             CollectionView(collectionID: destination.id, name: destination.name)
         }
+        // See All grids, used by Discover rows and More Like This on any tab
+        .navigationDestination(for: CategoryDestination.self) { destination in
+            CategoryView(title: destination.title, endpoint: destination.endpoint)
+        }
     }
 }
