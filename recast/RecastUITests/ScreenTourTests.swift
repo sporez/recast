@@ -13,6 +13,35 @@ final class ScreenTourTests: XCTestCase {
         continueAfterFailure = true
     }
 
+    /// Settings and Account need no TMDB data, so this runs even without a key in the simulator.
+    @MainActor
+    func testSettingsTour() throws {
+        app = XCUIApplication()
+        app.launchArguments += ["-uitest-api-key", "screen-tour-placeholder"]
+        app.launch()
+        // The placeholder key is rejected, so Account opens once by itself: close it
+        let done = app.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 8) {
+            done.tap()
+            pause(1)
+        }
+        let gear = app.navigationBars.buttons["Settings"].firstMatch
+        guard gear.waitForExistence(timeout: 10) else { return }
+        gear.tap()
+        pause(2)
+        snap("s01-settings")
+        let advanced = app.buttons["Advanced"].firstMatch
+        if advanced.waitForExistence(timeout: 3) {
+            advanced.tap()
+            pause(1)
+            snap("s02-settings-advanced")
+        }
+        app.swipeUp()
+        app.swipeUp()
+        pause(1)
+        snap("s03-settings-lists")
+    }
+
     @MainActor
     func testTour() throws {
         app = XCUIApplication()

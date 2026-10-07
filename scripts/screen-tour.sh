@@ -39,8 +39,7 @@ TEST_RUNNER_RECAST_SCREEN_TOUR=1 xcodebuild test \
   }
 
 if grep -q "No TMDB key in this simulator" "$log"; then
-  echo "Skipped: no TMDB key in the simulator. Paste one into Recast → Account, then re-run."
-  exit 2
+  echo "Main tour skipped: no TMDB key in the simulator (paste one into Recast → Account). Settings tour still ran."
 fi
 
 tmp=$(mktemp -d)
