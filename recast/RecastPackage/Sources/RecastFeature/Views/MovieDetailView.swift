@@ -22,23 +22,24 @@ struct MovieDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if let movie = viewModel.movie {
+                    let source = CreditSource(id: movie.id, type: .movie, title: movie.title)
                     DetailHeaderView(
                         title: movie.title,
                         backdropPath: movie.backdropPath,
                         posterPath: movie.posterPath,
                         voteAverage: movie.voteAverage,
                         voteCount: movie.voteCount,
-                        releaseDate: movie.releaseDate,
-                        runtimeOrSeasons: MediaFormat.runtime(minutes: movie.runtime),
+                        metaLine: TitleSummary.movieLine(movie, certification: viewModel.certification),
                         genres: movie.genres
                     )
-                    
+
                     if AuthManager.shared.isAuthenticated {
                         YourRatingRow(account: viewModel.account)
                             .padding(.horizontal)
                             .padding(.top, -12) // Pull it closer to the header
                     }
-                    
+
+                    // Lookup first: where to watch, who's in it and who made it, then the rest
                     VStack(alignment: .leading, spacing: 24) {
                         // Unreleased titles have nowhere to watch yet
                         if !DateUtils.isInFuture(movie.releaseDate) {
@@ -48,52 +49,31 @@ struct MovieDetailView: View {
                             }
                         }
 
-                        // Tagline
+                        if !viewModel.cast.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                CastRowView(cast: viewModel.cast, settings: settings.spoilers, source: source)
+                                    .padding(.horizontal, -16) // Negate parent padding for scroll
+                                SpoilerSettingsButton { showSpoilerSettings = true }
+                            }
+                        }
+
+                        KeyCrewView(lines: KeyCrew.lines(crew: viewModel.crew), source: source)
+
                         if let tagline = movie.tagline, !tagline.isEmpty {
                             Text(tagline)
                                 .font(.headline.italic())
                                 .foregroundStyle(.secondary)
                         }
-                        
+
                         OverviewSection(text: movie.overview, isHidden: settings.spoilers.hideSummaries)
-                        
+
                         TrailerButton(video: viewModel.bestTrailer)
-                        
-                        // Video Gallery
+
                         if !viewModel.galleryVideos.isEmpty {
                             VideoGalleryView(videos: viewModel.galleryVideos)
                                 .padding(.horizontal, -16)
                         }
-                        
-                        // Info Grid
-                        HStack(alignment: .bottom) {
-                            VStack(alignment: .leading, spacing: 12) {
-                                if let status = movie.status {
-                                    InfoRowView(label: "Status", value: status)
-                                }
-                                if let budget = movie.budget, budget > 0 {
-                                    InfoRowView(label: "Budget", value: formatCurrency(budget))
-                                }
-                                if let revenue = movie.revenue, revenue > 0 {
-                                    InfoRowView(label: "Revenue", value: formatCurrency(revenue))
-                                }
-                            }
-                            
-                            Spacer()
-                            
-                            DetailActionButtons(onHideSpoilers: { showSpoilerSettings = true })
-                        }
-                        
-                        KeyCrewView(lines: KeyCrew.lines(crew: viewModel.crew),
-                                    source: CreditSource(id: movie.id, type: .movie, title: movie.title))
 
-                        // Cast
-                        if !viewModel.cast.isEmpty {
-                            CastRowView(cast: viewModel.cast, settings: settings.spoilers,
-                                        source: CreditSource(id: movie.id, type: .movie, title: movie.title))
-                                .padding(.horizontal, -16) // Negate parent padding for scroll
-                        }
-                        
                         if let collection = movie.belongsToCollection {
                             CollectionCard(collection: collection)
                         }
@@ -103,6 +83,8 @@ struct MovieDetailView: View {
                                          endpoint: viewModel.moreLikeThisEndpoint, isCompact: false)
                                 .padding(.horizontal, -16)
                         }
+
+                        TitleFactsSection(facts: TitleSummary.movieFacts(movie))
                     }
                     .padding(.horizontal)
                 } else if let error = viewModel.loadError {
@@ -156,12 +138,5 @@ struct MovieDetailView: View {
             }
         }
         .accountToasts(viewModel.account)
-    }
-    
-    private func formatCurrency(_ value: Int) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.maximumFractionDigits = 0
-        return formatter.string(from: NSNumber(value: value)) ?? "$0"
     }
 }

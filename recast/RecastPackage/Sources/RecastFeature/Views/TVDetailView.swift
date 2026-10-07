@@ -8,8 +8,6 @@ struct TVDetailView: View {
     @State private var showSpoilerSettings = false
     @State private var showWatchProviders = false
     @State private var showLoginSheet = false
-    /// Season the strip is scrolled to; ongoing shows start at the newest aired season
-    @State private var seasonScrollID: Int?
     
     /// The tapped card's title and artwork, shown while the details load
     let preview: MediaPreview?
@@ -24,23 +22,24 @@ struct TVDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if let show = viewModel.show {
+                    let source = CreditSource(id: show.id, type: .tv, title: show.name)
                     DetailHeaderView(
                         title: show.name,
                         backdropPath: show.backdropPath,
                         posterPath: show.posterPath,
                         voteAverage: show.voteAverage,
                         voteCount: show.voteCount,
-                        releaseDate: show.firstAirDate,
-                        runtimeOrSeasons: MediaFormat.seasonCount(show.numberOfSeasons),
+                        metaLine: TitleSummary.tvLine(show, contentRating: viewModel.contentRating),
                         genres: show.genres
                     )
-                    
+
                     if AuthManager.shared.isAuthenticated {
                         YourRatingRow(account: viewModel.account)
                             .padding(.horizontal)
                             .padding(.top, -12) // Pull it closer to the header
                     }
-                    
+
+                    // Lookup first: where to watch, what's next, who's in it and who made it
                     VStack(alignment: .leading, spacing: 24) {
                         // Unreleased titles have nowhere to watch yet
                         if !DateUtils.isInFuture(show.firstAirDate) {
@@ -54,101 +53,42 @@ struct TVDetailView: View {
                             NextEpisodeRow(info: airing)
                         }
 
+                        if !viewModel.cast.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                CastRowView(cast: viewModel.cast, settings: settings.spoilers, source: source)
+                                    .padding(.horizontal, -16)
+                                SpoilerSettingsButton { showSpoilerSettings = true }
+                            }
+                        }
+
+                        KeyCrewView(lines: KeyCrew.lines(crew: [], creators: show.createdBy ?? []), source: source)
+
                         if let tagline = show.tagline, !tagline.isEmpty {
                             Text(tagline)
                                 .font(.headline.italic())
                                 .foregroundStyle(.secondary)
                         }
-                        
+
                         OverviewSection(text: show.overview, isHidden: settings.spoilers.hideSummaries)
-                        
+
                         TrailerButton(video: viewModel.bestTrailer)
-                        
+
                         if !viewModel.galleryVideos.isEmpty {
                             VideoGalleryView(videos: viewModel.galleryVideos)
                                 .padding(.horizontal, -16)
                         }
-                        
-                        HStack(alignment: .bottom) {
-                            VStack(alignment: .leading, spacing: 12) {
-                                if let status = show.status {
-                                    InfoRowView(label: "Status", value: status)
-                                }
-                                if let episodes = show.numberOfEpisodes {
-                                    InfoRowView(label: "Episodes", value: "\(episodes)")
-                                }
-                            }
-                            
-                            Spacer()
-                            
-                            DetailActionButtons(onHideSpoilers: { showSpoilerSettings = true })
-                        }
-                        
-                        // Seasons
-                        if let seasons = show.seasons {
-                             VStack(alignment: .leading, spacing: 12) {
-                                Text("Seasons")
-                                    .font(.headline)
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    LazyHStack(spacing: 16) {
-                                        ForEach(seasons.displayOrder) { season in
-                                            NavigationLink(destination: SeasonDetailView(seriesId: show.id, seasonNumber: season.seasonNumber, seriesTitle: show.name)) {
-                                                VStack {
-                                                    CachedAsyncImage(url: TMDBConfig.imageURL(path: season.posterPath)) { image in
-                                                        image.resizable().aspectRatio(contentMode: .fill)
-                                                    } placeholder: {
-                                                        Rectangle().fill(.gray.opacity(0.3))
-                                                    }
-                                                    .frame(width: 100, height: 150)
-                                                    .background(.quaternary)
-                                                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                                                    
-                                                    Text(season.name)
-                                                        .font(.caption.weight(.medium))
-                                                        .lineLimit(1)
-                                                        .foregroundStyle(.primary)
-                                                    if let episodes = MediaFormat.episodeCount(season.episodeCount) {
-                                                        Text(episodes)
-                                                            .font(.caption2)
-                                                            .foregroundStyle(.secondary)
-                                                    }
-                                                }
-                                                .frame(width: 100)
-                                                .accessibilityElement(children: .ignore)
-                                                .accessibilityLabel([season.name, season.episodeCount.flatMap { $0 > 0 ? "\($0) episodes" : nil }]
-                                                    .compactMap { $0 }.joined(separator: ", "))
-                                            }
-                                            .buttonStyle(.plain)
-                                            .accessibilityIdentifier("season.card")
-                                        }
-                                    }
-                                    .padding(.horizontal) // Line up with the heading, like the cast row
-                                    .scrollTargetLayout()
-                                }
-                                .scrollPosition(id: $seasonScrollID, anchor: .leading)
-                                .padding(.horizontal, -16) // Expand scroll
-                                .onAppear {
-                                    if show.isOngoing, seasonScrollID == nil {
-                                        seasonScrollID = seasons.latestAired()?.id
-                                    }
-                                }
-                            }
-                        }
-                        
-                        KeyCrewView(lines: KeyCrew.lines(crew: [], creators: show.createdBy ?? []),
-                                    source: CreditSource(id: show.id, type: .tv, title: show.name))
 
-                        if !viewModel.cast.isEmpty {
-                            CastRowView(cast: viewModel.cast, settings: settings.spoilers,
-                                        source: CreditSource(id: show.id, type: .tv, title: show.name))
-                                .padding(.horizontal, -16)
+                        if let seasons = show.seasons, !seasons.isEmpty {
+                            SeasonsStrip(show: show, seasons: seasons)
                         }
-                        
+
                         if !viewModel.moreLikeThis.isEmpty {
                             MediaSection(title: "More Like This", items: viewModel.moreLikeThis, type: .tv,
                                          endpoint: viewModel.moreLikeThisEndpoint, isCompact: false)
                                 .padding(.horizontal, -16)
                         }
+
+                        TitleFactsSection(facts: TitleSummary.tvFacts(show))
                     }
                     .padding(.horizontal)
                 } else if let error = viewModel.loadError {

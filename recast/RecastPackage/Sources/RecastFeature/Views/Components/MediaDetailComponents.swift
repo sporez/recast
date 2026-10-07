@@ -147,6 +147,7 @@ struct OverviewSection: View {
     let text: String
     /// Spoiler setting: redact visually and keep VoiceOver from reading it
     let isHidden: Bool
+    @State private var isExpanded = false
 
     var body: some View {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -163,8 +164,19 @@ struct OverviewSection: View {
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .lineSpacing(4)
+                .lineLimit(isExpanded ? nil : 4)
                 .redacted(reason: isHidden ? .placeholder : [])
                 .accessibilityLabel(isHidden ? "Overview hidden to avoid spoilers" : text)
+            // Roughly four lines; shorter overviews show in full without a button
+            if !isHidden && text.count > 280 {
+                Button(isExpanded ? "Less" : "More") {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        isExpanded.toggle()
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+            }
         }
     }
 }
@@ -190,28 +202,6 @@ struct TrailerButton: View {
                 .background(Color.blue)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
-        }
-    }
-}
-
-struct DetailActionButtons: View {
-    let onHideSpoilers: () -> Void
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            actionButton("Hide Spoilers", action: onHideSpoilers)
-        }
-    }
-
-    private func actionButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.caption.bold())
-                .foregroundStyle(.white)
-                .padding(.vertical, 8)
-                .frame(width: 140)
-                .background(Color.blue)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
         }
     }
 }

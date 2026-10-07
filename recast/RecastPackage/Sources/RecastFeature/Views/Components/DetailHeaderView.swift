@@ -6,8 +6,8 @@ struct DetailHeaderView: View {
     let posterPath: String?
     let voteAverage: Double
     let voteCount: Int
-    let releaseDate: String?
-    let runtimeOrSeasons: String?
+    /// "2017 · 2h 11m · PG-13" or "1994–2004 · 10 Seasons · NBC"
+    let metaLine: String?
     let genres: [Genre]?
     /// False while showing only the tapped card's preview, before the score is known
     var showsScore = true
@@ -94,17 +94,13 @@ struct DetailHeaderView: View {
                                 }
                             }
                             
-                            VStack(alignment: .leading) {
-                                if let date = DateUtils.formattedDate(releaseDate) {
-                                    Text(date)
-                                        .font(.caption)
-                                }
-                                if let runtimeOrSeasons {
-                                    Text(runtimeOrSeasons)
-                                        .font(.caption)
-                                }
+                            if let metaLine {
+                                Text(metaLine)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(3)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                            .foregroundStyle(.secondary)
                         }
                         
                         if let genres = genres {
@@ -160,7 +156,7 @@ extension DetailHeaderView {
     /// The header drawn from a tapped card while the full details load.
     init(preview: MediaPreview) {
         self.init(title: preview.title, backdropPath: preview.backdropPath, posterPath: preview.posterPath,
-                  voteAverage: 0, voteCount: 0, releaseDate: preview.date, runtimeOrSeasons: nil,
+                  voteAverage: 0, voteCount: 0, metaLine: DateUtils.formatYear(preview.date),
                   genres: nil, showsScore: false)
     }
 }
