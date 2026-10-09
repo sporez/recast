@@ -20,33 +20,39 @@ struct ListsView: View {
         NavigationStack {
             Group {
                 if !authManager.isAuthenticated {
-                    ContentUnavailableView {
-                        Label("Log in to see your lists", systemImage: "person.crop.circle.badge.plus")
-                    } description: {
-                        Text("Manage your favorites, watchlist and custom TMDB lists.")
-                    } actions: {
-                        Button("Log In") {
-                            authManager.login()
+                    FitOrScroll {
+                        ContentUnavailableView {
+                            Label("Log in to see your lists", systemImage: "person.crop.circle.badge.plus")
+                        } description: {
+                            Text("Manage your favorites, watchlist and custom TMDB lists.")
+                        } actions: {
+                            Button("Log In") {
+                                authManager.login()
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
                     }
                 } else if let error = viewModel.error, viewModel.allLists.isEmpty {
-                    ContentUnavailableView {
-                        Label("Couldn't Load Lists", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(error)
-                    } actions: {
-                        Button("Try Again") {
-                            Task { await viewModel.load(forceRefresh: true) }
+                    FitOrScroll {
+                        ContentUnavailableView {
+                            Label("Couldn't Load Lists", systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Try Again") {
+                                Task { await viewModel.load(forceRefresh: true) }
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
                     }
                 } else if viewModel.allLists.isEmpty {
                     if viewModel.isLoading {
                         ProgressView()
                     } else {
-                        ContentUnavailableView("No Lists", systemImage: "tray",
-                                               description: Text("Titles you save to your watchlist, favorites or lists appear here."))
+                        FitOrScroll {
+                            ContentUnavailableView("No Lists", systemImage: "tray",
+                                                   description: Text("Titles you save to your watchlist, favorites or lists appear here."))
+                        }
                     }
                 } else {
                     lists

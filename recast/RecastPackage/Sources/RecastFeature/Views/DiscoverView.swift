@@ -22,37 +22,41 @@ struct DiscoverView: View {
                         ProgressView()
                             .scaleEffect(1.5)
                     } else if let error = viewModel.errorMessage {
-                        ContentUnavailableView {
-                            Label("Something Went Wrong", systemImage: "exclamationmark.triangle")
-                        } description: {
-                            Text(error)
-                        } actions: {
-                            if viewModel.credentialProblem {
-                                Button("Check API Key") {
-                                    showingAccount = true
+                        FitOrScroll {
+                            ContentUnavailableView {
+                                Label("Something Went Wrong", systemImage: "exclamationmark.triangle")
+                            } description: {
+                                Text(error)
+                            } actions: {
+                                if viewModel.credentialProblem {
+                                    Button("Check API Key") {
+                                        showingAccount = true
+                                    }
+                                    .buttonStyle(.borderedProminent)
+                                    Button("Try Again") {
+                                        Task { await viewModel.loadData(bypassCache: true) }
+                                    }
+                                    .buttonStyle(.bordered)
+                                } else {
+                                    Button("Try Again") {
+                                        Task { await viewModel.loadData(bypassCache: true) }
+                                    }
+                                    .buttonStyle(.borderedProminent)
                                 }
-                                .buttonStyle(.borderedProminent)
-                                Button("Try Again") {
-                                    Task { await viewModel.loadData(bypassCache: true) }
-                                }
-                                .buttonStyle(.bordered)
-                            } else {
-                                Button("Try Again") {
-                                    Task { await viewModel.loadData(bypassCache: true) }
-                                }
-                                .buttonStyle(.borderedProminent)
                             }
                         }
                     } else {
-                        ContentUnavailableView {
-                            Label("No Lists Enabled", systemImage: "rectangle.stack")
-                        } description: {
-                            Text("Choose which lists appear on Discover in Settings.")
-                        } actions: {
-                            Button("Open Settings") {
-                                showingSettings = true
+                        FitOrScroll {
+                            ContentUnavailableView {
+                                Label("No Lists Enabled", systemImage: "rectangle.stack")
+                            } description: {
+                                Text("Choose which lists appear on Discover in Settings.")
+                            } actions: {
+                                Button("Open Settings") {
+                                    showingSettings = true
+                                }
+                                .buttonStyle(.bordered)
                             }
-                            .buttonStyle(.bordered)
                         }
                     }
                 } else {
