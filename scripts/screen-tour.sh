@@ -12,7 +12,7 @@ set -euo pipefail
 label=${1:?usage: scripts/screen-tour.sh <label> [light|dark] [content-size]}
 appearance=${2:-dark}
 content_size=${3:-large}
-sim=${RECAST_SIM:-365690F7-BA5F-4B08-89C2-F8E9DD2B3737}
+sim=${RECAST_SIM:-D01F04B0-56A7-4235-9806-AA72B45EB87D}
 
 root=${0:A:h:h}
 out="$root/.artifacts/ux-pass/$label"
