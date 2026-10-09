@@ -39,6 +39,7 @@ struct MovieDetailView: View {
                     if AuthManager.shared.isAuthenticated {
                         YourRatingRow(account: viewModel.account)
                             .padding(.horizontal)
+                            .readableWidth()
                             .padding(.top, -12) // Pull it closer to the header
                     }
 
@@ -90,6 +91,7 @@ struct MovieDetailView: View {
                         TitleFactsSection(facts: TitleSummary.movieFacts(movie, releaseDate: viewModel.releaseDate))
                     }
                     .padding(.horizontal)
+                    .readableWidth()
                 } else if let error = viewModel.loadError {
                     DetailLoadErrorView(message: error) {
                         Task { await viewModel.load() }

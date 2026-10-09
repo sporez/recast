@@ -155,6 +155,7 @@ struct PersonDetailView: View {
                 }
             }
             .padding()
+            .readableWidth()
         }
         // The title names this page in the back-button history; the visible copy only
         // appears once the large name in the header has scrolled away

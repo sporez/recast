@@ -69,6 +69,7 @@ struct EpisodeDetailView: View {
                 }
             }
             .padding()
+            .readableWidth()
         }
         .navigationTitle(settings.spoilers.hideEpisodeTitles || episode.name.isEmpty
                          ? "Episode \(episode.episodeNumber)" : episode.name)

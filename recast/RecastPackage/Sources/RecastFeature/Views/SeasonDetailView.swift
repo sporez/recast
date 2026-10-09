@@ -87,6 +87,7 @@ struct SeasonDetailView: View {
                 }
             }
             .padding(.vertical)
+            .readableWidth()
         }
         .navigationTitle(viewModel.season?.name ?? "Season \(seasonNumber)")
         .navigationBarTitleDisplayMode(.inline)

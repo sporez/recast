@@ -11,11 +11,7 @@ struct CategoryView: View {
         _results = State(initialValue: CategoryFeed.results(for: endpoint))
     }
     
-    let columns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
-    ]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     
     var body: some View {
         ScrollView {
@@ -25,7 +21,7 @@ struct CategoryView: View {
                                            description: Text("There are no titles in this list right now."))
                 }
             } else {
-                LazyVGrid(columns: columns, spacing: 20) {
+                LazyVGrid(columns: PosterGrid.columns(for: horizontalSizeClass), spacing: 20) {
                     ForEach(results.items) { item in
                         PosterCard(
                             title: item.title,

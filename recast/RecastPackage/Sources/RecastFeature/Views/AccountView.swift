@@ -236,11 +236,7 @@ struct AccountListsView: View {
     @State private var removeError: String?
     private var authManager = AuthManager.shared
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
-    ]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(listType: AccountListType) {
         self.listType = listType
@@ -263,7 +259,7 @@ struct AccountListsView: View {
                                                                  : "Add titles to Favorites from the bookmark menu on any title page."))
                     }
                 } else {
-                    LazyVGrid(columns: columns, spacing: 20) {
+                    LazyVGrid(columns: PosterGrid.columns(for: horizontalSizeClass), spacing: 20) {
                         ForEach(results.items, id: \.listKey) { item in
                             let isMovie = item.mediaTypeOrDefault == "movie"
                             PosterCard(

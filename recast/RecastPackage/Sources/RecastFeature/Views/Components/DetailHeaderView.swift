@@ -19,9 +19,11 @@ struct DetailHeaderView: View {
         // backdrop fills whatever that is, at any width (iPad, Split View, landscape)
         content
             .padding(.horizontal)
+            // Lines up with the page's centred column on wide screens
+            .frame(maxWidth: 720, alignment: .leading)
             .padding(.top, 120)
             .padding(.bottom, 20)
-            .frame(maxWidth: .infinity, minHeight: 400, alignment: .bottomLeading)
+            .frame(maxWidth: .infinity, minHeight: 400, alignment: .bottom)
             .background {
                 ZStack {
                     Color.clear

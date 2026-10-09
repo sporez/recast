@@ -70,6 +70,7 @@ struct SearchView: View {
                             }
                         }
                         .padding(.horizontal)
+                        .readableWidth()
 
                         PaginationFooter(results: viewModel.results)
                     }

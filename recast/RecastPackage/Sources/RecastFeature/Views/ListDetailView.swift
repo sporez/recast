@@ -12,11 +12,7 @@ struct ListDetailView: View {
     @State private var showListAccessInfo = false
     private var authManager = AuthManager.shared
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16),
-        GridItem(.flexible(), spacing: 16)
-    ]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(listId: Int, title: String) {
         self.listId = listId
@@ -39,7 +35,7 @@ struct ListDetailView: View {
                                            description: Text("Add titles with the bookmark on any title page."))
                 }
             } else {
-                LazyVGrid(columns: columns, spacing: 20) {
+                LazyVGrid(columns: PosterGrid.columns(for: horizontalSizeClass), spacing: 20) {
                     ForEach(items, id: \.listKey) { item in
                         let isMovie = item.mediaTypeOrDefault == "movie"
                         PosterCard(

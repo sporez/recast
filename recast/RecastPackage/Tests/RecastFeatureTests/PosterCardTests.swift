@@ -36,3 +36,15 @@ struct ArtworkFallbackTests {
         #expect(hue != ArtworkFallback.hue(for: "Seinfeld"))
     }
 }
+
+@Suite("Poster grid")
+struct PosterGridTests {
+    @Test("Three columns fit on the narrowest iPhone; iPad gets wider posters")
+    func minimumWidths() {
+        let compact = PosterGrid.minimumWidth(for: .compact)
+        // iPhone SE: 375 pt wide, 16 pt margins, 16 pt spacing
+        #expect(3 * compact + 2 * 16 <= 375 - 32)
+        #expect(PosterGrid.minimumWidth(for: .regular) > compact)
+        #expect(PosterGrid.minimumWidth(for: nil) == compact)
+    }
+}

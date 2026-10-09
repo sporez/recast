@@ -39,6 +39,7 @@ struct TVDetailView: View {
                     if AuthManager.shared.isAuthenticated {
                         YourRatingRow(account: viewModel.account)
                             .padding(.horizontal)
+                            .readableWidth()
                             .padding(.top, -12) // Pull it closer to the header
                     }
 
@@ -94,6 +95,7 @@ struct TVDetailView: View {
                         TitleFactsSection(facts: TitleSummary.tvFacts(show))
                     }
                     .padding(.horizontal)
+                    .readableWidth()
                 } else if let error = viewModel.loadError {
                     DetailLoadErrorView(message: error) {
                         Task { await viewModel.load() }

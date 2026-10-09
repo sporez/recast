@@ -7,7 +7,7 @@ struct CollectionView: View {
     @State private var details: CollectionDetails?
     @State private var error: String?
 
-    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 16)]
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         ScrollView {
@@ -18,7 +18,7 @@ struct CollectionView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
-                    LazyVGrid(columns: columns, spacing: 20) {
+                    LazyVGrid(columns: PosterGrid.columns(for: horizontalSizeClass), spacing: 20) {
                         ForEach(details.partsInReleaseOrder) { movie in
                             PosterCard(title: movie.title, subtitle: DateUtils.formatYear(movie.releaseDate),
                                        posterPath: movie.posterPath, voteAverage: movie.voteAverage,
