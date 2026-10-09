@@ -45,7 +45,7 @@ struct CastCrewView: View {
                         Button("Try Again") {
                             Task { await viewModel.load() }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                     }
                 } else if viewModel.isLoading {
                     ProgressView()

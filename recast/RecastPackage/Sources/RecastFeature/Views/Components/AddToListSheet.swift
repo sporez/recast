@@ -41,7 +41,7 @@ struct AddToListSheet: View {
                     } label: {
                         Label(account.isWatchlist ? "Remove from Watchlist" : "Add to Watchlist",
                               systemImage: account.isWatchlist ? "bookmark.fill" : "bookmark")
-                            .foregroundStyle(account.isWatchlist ? .blue : .primary)
+                            .foregroundStyle(.primary)
                     }
                     .disabled(account.isPending(.watchlist))
                 }

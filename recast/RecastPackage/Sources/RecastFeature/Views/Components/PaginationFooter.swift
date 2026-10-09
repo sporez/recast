@@ -17,7 +17,7 @@ struct PaginationFooter<Item>: View {
                 Button("Retry") {
                     Task { await results.loadNextPage() }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.glass)
             }
             .frame(maxWidth: .infinity)
             .padding()
@@ -48,7 +48,7 @@ struct PagedResultsPlaceholder<Item, Empty: View>: View {
                 Button("Try Again") {
                     Task { await results.loadNextPage() }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
             }
         } else if results.hasLoaded {
             empty()

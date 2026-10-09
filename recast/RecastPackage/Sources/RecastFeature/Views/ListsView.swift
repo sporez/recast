@@ -29,7 +29,7 @@ struct ListsView: View {
                             Button("Log In") {
                                 authManager.login()
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.glassProminent)
                         }
                     }
                 } else if let error = viewModel.error, viewModel.allLists.isEmpty {
@@ -42,7 +42,7 @@ struct ListsView: View {
                             Button("Try Again") {
                                 Task { await viewModel.load(forceRefresh: true) }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.glassProminent)
                         }
                     }
                 } else if viewModel.allLists.isEmpty {

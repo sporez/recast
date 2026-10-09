@@ -74,7 +74,7 @@ struct WatchProvidersView: View {
                             Button("Try Again") {
                                 Task { await viewModel.load() }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.glassProminent)
                         }
                     } else if viewModel.isUnavailableInRegion {
                         ContentUnavailableView("No Providers Found", systemImage: "tv.slash", description: Text("We couldn't find any watch providers for this title in your region (\(viewModel.region))."))

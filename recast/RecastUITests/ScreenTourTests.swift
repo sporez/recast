@@ -19,9 +19,11 @@ final class ScreenTourTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments += ["-uitest-api-key", "screen-tour-placeholder"]
         app.launch()
-        // The placeholder key is rejected, so Account opens once by itself: close it
+        // The placeholder key is rejected, so Account opens once by itself: capture it, then close it
         let done = app.buttons["Done"].firstMatch
         if done.waitForExistence(timeout: 8) {
+            pause(1)
+            snap("s00-account-signed-out")
             done.tap()
             pause(1)
         }

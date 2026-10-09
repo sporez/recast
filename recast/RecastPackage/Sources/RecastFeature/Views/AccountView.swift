@@ -128,6 +128,7 @@ struct AccountView: View {
                             } label: {
                                 Label("Authorize List Access", systemImage: "list.badge.ellipsis")
                             }
+                            .foregroundStyle(.primary)
                         } header: {
                             Text("List Management")
                         } footer: {
@@ -149,7 +150,8 @@ struct AccountView: View {
                         VStack(spacing: 20) {
                             Image(systemName: "person.crop.circle.badge.plus")
                                 .font(.system(size: 60))
-                                .foregroundStyle(.blue)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
 
                             Text("Log in to TMDB")
                                 .font(.title2)
@@ -163,14 +165,10 @@ struct AccountView: View {
                                 authManager.login()
                             } label: {
                                 Text("Log In with TMDB")
-                                    .font(.headline)
                                     .frame(maxWidth: .infinity)
-                                    .padding()
-                                    .background(Color.blue)
-                                    .foregroundColor(.white)
-                                    .cornerRadius(10)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.glassProminent)
+                            .controlSize(.large)
                         }
                         .padding()
                     }

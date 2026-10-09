@@ -32,16 +32,16 @@ struct DiscoverView: View {
                                     Button("Check API Key") {
                                         showingAccount = true
                                     }
-                                    .buttonStyle(.borderedProminent)
+                                    .buttonStyle(.glassProminent)
                                     Button("Try Again") {
                                         Task { await viewModel.loadData(bypassCache: true) }
                                     }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.glass)
                                 } else {
                                     Button("Try Again") {
                                         Task { await viewModel.loadData(bypassCache: true) }
                                     }
-                                    .buttonStyle(.borderedProminent)
+                                    .buttonStyle(.glassProminent)
                                 }
                             }
                         }
@@ -55,7 +55,7 @@ struct DiscoverView: View {
                                 Button("Open Settings") {
                                     showingSettings = true
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.glass)
                             }
                         }
                     }
@@ -178,6 +178,7 @@ struct RefreshErrorBanner: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("Retry", action: retry)
                 .font(.subheadline.bold())
+                .foregroundStyle(.primary)
         }
         .padding(12)
         .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))

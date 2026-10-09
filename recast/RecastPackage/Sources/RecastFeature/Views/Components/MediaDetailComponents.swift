@@ -80,7 +80,7 @@ struct DetailLoadErrorView: View {
             Text(message)
         } actions: {
             Button("Try Again", action: retry)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
         }
         .frame(maxWidth: .infinity, minHeight: 400)
         .padding(.top, 60)
@@ -202,17 +202,11 @@ struct TrailerButton: View {
                 // Opens in the YouTube app when it's installed, otherwise Safari
                 openURL(url)
             } label: {
-                HStack {
-                    Image(systemName: "play.circle.fill")
-                    Text("Watch Trailer")
-                }
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding()
-                .background(Color.blue)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                Label("Watch Trailer", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
         }
     }
 }

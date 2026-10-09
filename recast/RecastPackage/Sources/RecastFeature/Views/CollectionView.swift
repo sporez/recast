@@ -36,7 +36,7 @@ struct CollectionView: View {
                     Button("Try Again") {
                         Task { await load() }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                 }
             } else {
                 ProgressView()

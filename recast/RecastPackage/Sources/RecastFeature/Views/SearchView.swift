@@ -52,7 +52,7 @@ struct SearchView: View {
                                 Button("Try Again") {
                                     Task { await viewModel.results.loadNextPage() }
                                 }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.glassProminent)
                             }
                         } else {
                             ContentUnavailableView.search(text: viewModel.trimmedQuery)

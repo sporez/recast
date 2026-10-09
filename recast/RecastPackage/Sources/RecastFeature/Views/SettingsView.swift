@@ -198,6 +198,7 @@ struct SettingsView: View {
                                                 Task { await loadCustomLists() }
                                             }
                                             .font(.footnote.bold())
+                                            .foregroundStyle(.primary)
                                         }
                                     }
 
@@ -472,7 +473,7 @@ struct DiscoverListRow: View {
                     }
                 } label: {
                     Image(systemName: "calendar")
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(.secondary)
                         .font(.body)
                 }
                 .buttonStyle(.plain)
