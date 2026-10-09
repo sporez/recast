@@ -60,7 +60,7 @@ final class ScreenTourTests: XCTestCase {
         }
         pause(1)
         snap("s05-offline-discover")
-        app.tabBars.buttons["Lists"].firstMatch.tap()
+        tab("Lists").tap()
         pause(1)
         snap("s06-offline-lists")
     }
@@ -79,7 +79,7 @@ final class ScreenTourTests: XCTestCase {
         snap("01-discover")
 
         // Search
-        app.tabBars.buttons["Search"].tap()
+        tab("Search").tap()
         pause(3)
         snap("02-search-home")
         search("Dune", shot: "03-search-dune")
@@ -134,7 +134,7 @@ final class ScreenTourTests: XCTestCase {
         }
 
         // Lists
-        app.tabBars.buttons["Lists"].tap()
+        tab("Lists").tap()
         pause(3)
         snap("16-lists")
     }
@@ -145,6 +145,12 @@ final class ScreenTourTests: XCTestCase {
 
 @MainActor
 private extension ScreenTourTests {
+    /// A tab button: in the bottom tab bar on iPhone, at the top of the screen on iPad.
+    func tab(_ name: String) -> XCUIElement {
+        let inTabBar = app.tabBars.buttons[name].firstMatch
+        return inTabBar.exists ? inTabBar : app.buttons[name].firstMatch
+    }
+
     func snap(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
