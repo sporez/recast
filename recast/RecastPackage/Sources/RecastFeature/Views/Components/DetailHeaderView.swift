@@ -152,6 +152,7 @@ struct DetailHeaderView: View {
 
 struct CircularRatingView: View {
     let rating: Double
+    @Environment(\.colorScheme) private var colorScheme
     
     var body: some View {
         ZStack {
@@ -179,7 +180,8 @@ struct CircularRatingView: View {
     
     var color: Color {
         if rating >= 7.0 { return .green }
-        if rating >= 4.0 { return .yellow }
+        // Yellow fades on the light header; orange keeps the ring visible
+        if rating >= 4.0 { return colorScheme == .dark ? .yellow : .orange }
         return .red
     }
 }
