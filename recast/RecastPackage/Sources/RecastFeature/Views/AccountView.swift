@@ -23,9 +23,13 @@ struct AccountView: View {
             List {
                 if showsRejectedKeyNotice && hasCredentials {
                     Section {
-                        Label("TMDB didn't accept this API key. Check it under API Configuration below.",
-                              systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
+                        // Coloured icon, primary text: orange text is hard to read in light mode
+                        Label {
+                            Text("TMDB didn't accept this API key. Check it under API Configuration below.")
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.orange)
+                        }
                     }
                 }
 
@@ -351,13 +355,22 @@ private struct CredentialStatusRow: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
         case .valid:
-            Label("\(capitalizedName) works", systemImage: "checkmark.circle.fill")
-                .font(.footnote)
-                .foregroundStyle(.green)
+            Label {
+                Text("\(capitalizedName) works")
+                    .foregroundStyle(.secondary)
+            } icon: {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            }
+            .font(.footnote)
         case .rejected:
-            Label("TMDB didn't accept this \(name)", systemImage: "xmark.circle.fill")
-                .font(.footnote)
-                .foregroundStyle(.red)
+            Label {
+                Text("TMDB didn't accept this \(name)")
+            } icon: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.red)
+            }
+            .font(.footnote)
         case .unchecked:
             Label("Couldn't reach TMDB to check it", systemImage: "wifi.slash")
                 .font(.footnote)

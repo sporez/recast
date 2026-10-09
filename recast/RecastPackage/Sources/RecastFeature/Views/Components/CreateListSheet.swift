@@ -28,8 +28,12 @@ struct CreateListSheet: View {
 
                 if let error = errorMessage {
                     Section {
-                        Text(error)
-                            .foregroundStyle(.red)
+                        Label {
+                            Text(error)
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.red)
+                        }
                     }
                 }
             }
