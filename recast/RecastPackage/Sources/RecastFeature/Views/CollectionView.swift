@@ -69,30 +69,32 @@ struct CollectionCard: View {
 
     var body: some View {
         NavigationLink(value: CollectionDestination(id: collection.id, name: collection.name)) {
-            ZStack(alignment: .bottomLeading) {
-                CachedAsyncImage(url: TMDBConfig.imageURL(path: collection.backdropPath ?? collection.posterPath, size: .w780)) { image in
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } placeholder: {
-                    Rectangle().fill(.quaternary)
-                }
-                .frame(height: 120)
-                .frame(maxWidth: .infinity)
-                .clipped()
-
-                LinearGradient(colors: [.black.opacity(0.75), .clear], startPoint: .bottom, endPoint: .top)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Part of the")
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.85))
-                    Text(collection.name)
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                }
-                .padding(12)
+            // The text sets the height (at least 120 pt), so large text sizes still fit
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Part of the")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.85))
+                Text(collection.name)
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
             }
-            .frame(height: 120)
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 120, alignment: .bottomLeading)
+            .background {
+                ZStack {
+                    Color.clear
+                        .overlay {
+                            CachedAsyncImage(url: TMDBConfig.imageURL(path: collection.backdropPath ?? collection.posterPath, size: .w780)) { image in
+                                image.resizable().aspectRatio(contentMode: .fill)
+                            } placeholder: {
+                                Rectangle().fill(.quaternary)
+                            }
+                        }
+                        .clipped()
+                    LinearGradient(colors: [.black.opacity(0.75), .clear], startPoint: .bottom, endPoint: .top)
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Part of the \(collection.name)")

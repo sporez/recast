@@ -59,6 +59,8 @@ struct TitleArtworkCard: View {
             }
         }
         .foregroundStyle(.white)
+        // Artwork, not reading text: it stays inside the poster frame at any text size
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityHidden(true)
     }
 }

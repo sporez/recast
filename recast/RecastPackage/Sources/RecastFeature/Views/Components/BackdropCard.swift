@@ -8,6 +8,8 @@ struct BackdropCard: View {
     let releaseDate: String?
     let id: Int
     let type: MediaType
+    /// Taller at large text sizes so a two-line title still fits over the image
+    @ScaledMetric(relativeTo: .headline) private var cardHeight: CGFloat = 160
 
     // Convenience init without posterPath for backwards compatibility
     init(title: String, backdropPath: String?, voteAverage: Double, releaseDate: String?, id: Int, type: MediaType) {
@@ -73,7 +75,7 @@ struct BackdropCard: View {
                         .font(.headline)
                         .fontWeight(.bold)
                         .foregroundStyle(.white)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     
                     HStack(spacing: 8) {
                         if voteAverage > 0 {
@@ -99,7 +101,7 @@ struct BackdropCard: View {
                 }
                 .padding()
             }
-            .frame(width: 280, height: 160)
+            .frame(width: 280, height: min(cardHeight, 260))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(
                 RoundedRectangle(cornerRadius: 12)

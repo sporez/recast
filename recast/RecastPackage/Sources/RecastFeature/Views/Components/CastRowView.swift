@@ -98,7 +98,8 @@ private struct CastMemberCell: View {
                                 label: "Character", revealed: $isRevealed)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
                 }
 
                 if let episodes = MediaFormat.episodeCount(member.episodeCount) {
