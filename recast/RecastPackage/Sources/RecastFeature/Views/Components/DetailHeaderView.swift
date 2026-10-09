@@ -29,11 +29,14 @@ struct DetailHeaderView: View {
                     Color.clear
                         .overlay { backdrop }
                         .clipped()
+                    // Fades into the page background: a dark veil in dark mode, a light one in
+                    // light mode, so the title always reads against it
                     LinearGradient(
-                        colors: [
-                            .clear,
-                            .black.opacity(0.4),
-                            Color(uiColor: .systemBackground)
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: Color(uiColor: .systemBackground).opacity(0.4), location: 0.5),
+                            .init(color: Color(uiColor: .systemBackground).opacity(0.8), location: 0.75),
+                            .init(color: Color(uiColor: .systemBackground), location: 1)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
