@@ -51,7 +51,7 @@ struct StarsView: View {
                         GeometryReader { proxy in
                             Image(systemName: "star.fill")
                                 .font(.system(size: size))
-                                .foregroundStyle(.yellow)
+                                .foregroundStyle(.orange) // Same star colour as cards; yellow fades on white
                                 .frame(width: proxy.size.width * fill, alignment: .leading)
                                 .clipped()
                         }
