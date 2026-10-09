@@ -832,61 +832,61 @@ Changes 1–3 repair the core loop. Change 4 removes friction from its exits. Ch
 
 ## Appendix A: Findings index
 
-"Seen" means the finding was confirmed in the device or simulator screenshots. "Code" means it rests on the source alone.
+"Seen" means the finding was confirmed in the device or simulator screenshots. "Code" means it rests on the source alone. "Status" lists the commits on `ux/lookup-first` that addressed each finding (October 2026; see `reference/plans/ux-pass-2026-10.md`).
 
-| ID | Finding | Importance | Confidence | Seen |
-|---|---|---|---|---|
-| ONB-1 | Credential wall on first launch | Critical (public) | High | ✓ S01 |
-| ONB-2 | Two credentials, two authorizations, jargon | High | High | Code |
-| ONB-3 | Errors point to Settings; a bad key is a dead end | Medium–High | High | ✓ S02 |
-| NAV-1 | Secondary features scattered across four places | High | High / Subjective | ✓ S05, S06 |
-| NAV-2 | No navigation titles on title pages | Medium–High | High | ✓ S14, S18 |
-| NAV-3 | Browsing title pages inside a modal sheet | Medium | High | Code |
-| NAV-4 | "Similar" headers have a chevron that does nothing | Medium | High | ✓ S14, S18 |
-| NAV-5 | Discover repeats the Lists tab | Low | Subjective | ✓ S06 |
-| SRCH-1 | People can't be searched | Critical | High | ✓ S10 |
-| SRCH-2 | No year or type in results | High | High | ✓ S08, S09 |
-| SRCH-3 | Poster-less titles dropped; logo "posters" render as empty space | High | High | ✓ S11 (logo) |
-| SRCH-4 | Random rows instead of recents; a second "Upcoming Movies" | Medium | Subjective | ✓ S07 |
-| TTL-1 | Cast below the fold; page leads with media and rating | High | High / Subjective | ✓ S13, S14, S17 |
-| TTL-2 | Crew invisible; TV shows no creator; co-directors dropped | High | High | ✓ S12, S18 |
-| TTL-3 | Where to Watch buried | High | High | ✓ S14 |
-| TTL-4 | App-wide spoiler setting shown as a per-title action; no reveal | Medium | High | ✓ S14 (button) |
-| TTL-5 | Rating widget: prominent, imprecise, small, deletes on repeat tap | Medium | High | ✓ S12, S13 |
-| TTL-6 | Three scoring systems; no vote count | Medium | High | ✓ S07, S13, S14 |
-| TTL-7 | Missing data shows as junk text ("0%", "0h 0m", "1 items") | Medium | High | ✓ S06, S12 |
-| TTL-8 | No collections; "Similar" is poor | High | High | ✓ S14 |
-| TTL-9 | Trailer shown twice; videos open as a web page | Medium | High / Subjective | ✓ S13, S17 |
-| TTL-10 | Facts hidden in the ⋯ menu as web links; no content rating | Medium | Subjective | ✓ S16 |
-| TTL-11 | Page waits for every request; spinner only | Medium | High | Code |
-| TTL-12 | White toolbar icons; ambiguous save icon | Medium | Verify (light mode) | Dark mode fine |
-| TV-1 | No next episode, network, creator or year span | High | High | ✓ S17, S18 |
-| TV-2 | Seasons: Specials first; strip misaligned; doesn't scale | Medium | High | ✓ S18 |
-| TV-3 | Episodes are a dead end | Medium | Subjective | Code |
-| PPL-1 | Filmography: newest-first firehose, no years, no crew | Critical | High | ✓ S19 |
-| PPL-2 | Biography pushes the filmography off-screen | High | High | Jan screenshot; varies |
-| PPL-3 | No age; death date not shown | Medium | High | ✓ S19 |
-| PPL-4 | Long casts in one strip; names cut off at default size | High | High | ✓ S12, S14, S18 |
-| PPL-5 | Duplicate name, fake chip, spoiler leak, lost context | Low | Mixed | ✓ S19 |
-| LST-1 | Lists tab can't manage lists (no toolbar at all) | High | High | ✓ S20 |
-| LST-2 | Empty lists disappear | Medium–High | High | Code |
-| LST-3 | Custom lists may fail to save without list authorization | Medium | Verify | Code |
-| LST-4 | Not sorted by date added; preview and See All disagree | Medium | High | Code |
-| LST-5 | Watch Later / Watchlist / My Watchlist | Medium | High | ✓ S06, S15, S20 |
-| LST-6 | Type badge cuts titles to 3–4 letters | Medium | High | ✓ S20 |
-| LST-7 | One carousel per list: wasted space, no counts | Medium | Subjective | ✓ S20 |
-| DSC-1 | Dates without years | Medium–High | High | ✓ S20 |
-| DSC-2 | Overlapping defaults; best rows off | Medium | Subjective | ✓ S06 |
-| DSC-3 | Developer controls in Settings | Medium | High | ✓ S05, S06 |
-| DSC-4 | No region or language | Medium | High | ✓ S07, S13 |
-| DSC-5 | Wall of identical carousels; compact titles cut off | Low–Medium | Subjective | ✓ S03 |
-| IMG-1 | Missing artwork looks broken | Medium | High | Partly (S11) |
-| A11Y-1 | Fixed sizes clip or cut off text at large sizes | Medium | Verify | Default size ✓ (PPL-4) |
-| PLT-1 | Inconsistent sheet controls; a Cancel that doesn't cancel | Low–Medium | High | Jan screenshot |
-| PLT-2 | Web-like interactions on the title page | Medium | Subjective | ✓ S13, S14 |
-| PLT-3 | iOS 26 search tab and shrinking tab bar | Low | Subjective | ✓ S07 |
-| PLT-4 | iPad is a stretched iPhone | Low | High | Code |
-| PLT-5 | No About screen or TMDB credit | Low (required) | High | ✓ S05, S06 |
+| ID | Finding | Importance | Confidence | Seen | Status |
+|---|---|---|---|---|---|
+| ONB-1 | Credential wall on first launch | Critical (public) | High | ✓ S01 | Fixed: `0442bef` |
+| ONB-2 | Two credentials, two authorizations, jargon | High | High | Code | Fixed: `29f62df` |
+| ONB-3 | Errors point to Settings; a bad key is a dead end | Medium–High | High | ✓ S02 | Fixed: `a893434` |
+| NAV-1 | Secondary features scattered across four places | High | High / Subjective | ✓ S05, S06 | Fixed: `fcf1ab6` `4d869ff` `a893434` |
+| NAV-2 | No navigation titles on title pages | Medium–High | High | ✓ S14, S18 | Fixed: `fb3e234` `84d1567` `e3d5de3` |
+| NAV-3 | Browsing title pages inside a modal sheet | Medium | High | Code | Fixed: `4d869ff` `2a4b310` |
+| NAV-4 | "Similar" headers have a chevron that does nothing | Medium | High | ✓ S14, S18 | Fixed: `cee8c2b` `189d9ea` |
+| NAV-5 | Discover repeats the Lists tab | Low | Subjective | ✓ S06 | Not changed (D8) |
+| SRCH-1 | People can't be searched | Critical | High | ✓ S10 | Fixed: `07fcfb0` |
+| SRCH-2 | No year or type in results | High | High | ✓ S08, S09 | Fixed: `3cfde23` |
+| SRCH-3 | Poster-less titles dropped; logo "posters" render as empty space | High | High | ✓ S11 (logo) | Fixed: `07fcfb0` `2d2b444` |
+| SRCH-4 | Random rows instead of recents; a second "Upcoming Movies" | Medium | Subjective | ✓ S07 | Fixed: `ddf1ae8` `fdd4bc3` |
+| TTL-1 | Cast below the fold; page leads with media and rating | High | High / Subjective | ✓ S13, S14, S17 | Fixed: `a18e2fb` |
+| TTL-2 | Crew invisible; TV shows no creator; co-directors dropped | High | High | ✓ S12, S18 | Fixed: `6256d36` `df5dd90` `1fce611` |
+| TTL-3 | Where to Watch buried | High | High | ✓ S14 | Fixed: `9007d96` |
+| TTL-4 | App-wide spoiler setting shown as a per-title action; no reveal | Medium | High | ✓ S14 (button) | Fixed: `4ae55c3` `fcf1ab6` `a18e2fb` |
+| TTL-5 | Rating widget: prominent, imprecise, small, deletes on repeat tap | Medium | High | ✓ S12, S13 | Fixed: `8cae644` |
+| TTL-6 | Three scoring systems; no vote count | Medium | High | ✓ S07, S13, S14 | Fixed: `313a8c5` `20f7c07` |
+| TTL-7 | Missing data shows as junk text ("0%", "0h 0m", "1 items") | Medium | High | ✓ S06, S12 | Fixed: `8655010` `313a8c5` `009bf5a` |
+| TTL-8 | No collections; "Similar" is poor | High | High | ✓ S14 | Fixed: `b8f4ab7` `189d9ea` |
+| TTL-9 | Trailer shown twice; videos open as a web page | Medium | High / Subjective | ✓ S13, S17 | Fixed: `8eadc3a` |
+| TTL-10 | Facts hidden in the ⋯ menu as web links; no content rating | Medium | Subjective | ✓ S16 | Partly, `dc0361d`: content rating added; ⋯ menu unchanged (D8) |
+| TTL-11 | Page waits for every request; spinner only | Medium | High | Code | Fixed: `7474b9b` |
+| TTL-12 | White toolbar icons; ambiguous save icon | Medium | Verify (light mode) | Dark mode fine | Fixed: `2bfad98` `5bbde8c` `b540a79` |
+| TV-1 | No next episode, network, creator or year span | High | High | ✓ S17, S18 | Fixed: `df5dd90` `4519828` `a18e2fb` |
+| TV-2 | Seasons: Specials first; strip misaligned; doesn't scale | Medium | High | ✓ S18 | Fixed: `8655010` `2d85916` `9d501a6` |
+| TV-3 | Episodes are a dead end | Medium | Subjective | Code | Fixed: `e3d5de3` `4daf4ea` |
+| PPL-1 | Filmography: newest-first firehose, no years, no crew | Critical | High | ✓ S19 | Fixed: `7d93462` `3b11cbb` `64a0c9f` |
+| PPL-2 | Biography pushes the filmography off-screen | High | High | Jan screenshot; varies | Fixed: `fb3e234` |
+| PPL-3 | No age; death date not shown | Medium | High | ✓ S19 | Fixed: `dca3ae5` |
+| PPL-4 | Long casts in one strip; names cut off at default size | High | High | ✓ S12, S14, S18 | Fixed: `e14a73a` |
+| PPL-5 | Duplicate name, fake chip, spoiler leak, lost context | Low | Mixed | ✓ S19 | Fixed: `64a0c9f` `fb3e234` `1ebafb7` |
+| LST-1 | Lists tab can't manage lists (no toolbar at all) | High | High | ✓ S20 | Fixed: `4d869ff` `c9cdb5f` |
+| LST-2 | Empty lists disappear | Medium–High | High | Code | Fixed: `a4ed0e5` `5db6cb3` |
+| LST-3 | Custom lists may fail to save without list authorization | Medium | Verify | Code | Fixed: `ed55642` `29f62df` |
+| LST-4 | Not sorted by date added; preview and See All disagree | Medium | High | Code | Fixed: `a4ed0e5` `c9cdb5f` |
+| LST-5 | Watch Later / Watchlist / My Watchlist | Medium | High | ✓ S06, S15, S20 | Fixed: `fcbc650` |
+| LST-6 | Type badge cuts titles to 3–4 letters | Medium | High | ✓ S20 | Fixed: `e40b330` |
+| LST-7 | One carousel per list: wasted space, no counts | Medium | Subjective | ✓ S20 | Fixed: `5db6cb3` |
+| DSC-1 | Dates without years | Medium–High | High | ✓ S20 | Fixed: `426605a` |
+| DSC-2 | Overlapping defaults; best rows off | Medium | Subjective | ✓ S06 | Not changed (D8) |
+| DSC-3 | Developer controls in Settings | Medium | High | ✓ S05, S06 | Bugs only, `2ef2725` (D8) |
+| DSC-4 | No region or language | Medium | High | ✓ S07, S13 | Fixed: `068f0fa` |
+| DSC-5 | Wall of identical carousels; compact titles cut off | Low–Medium | Subjective | ✓ S03 | Partly, `e40b330`: compact titles; a featured row is a follow-up |
+| IMG-1 | Missing artwork looks broken | Medium | High | Partly (S11) | Fixed: `2d2b444` `807d23c` |
+| A11Y-1 | Fixed sizes clip or cut off text at large sizes | Medium | Verify | Default size ✓ (PPL-4) | Fixed: `4b99704` `92edf3f` `e40b330` `8cae644` `e14a73a` |
+| PLT-1 | Inconsistent sheet controls; a Cancel that doesn't cancel | Low–Medium | High | Jan screenshot | Fixed: `f2036c3` |
+| PLT-2 | Web-like interactions on the title page | Medium | Subjective | ✓ S13, S14 | Fixed: `24af87f` |
+| PLT-3 | iOS 26 search tab and shrinking tab bar | Low | Subjective | ✓ S07 | Not changed (D2) |
+| PLT-4 | iPad is a stretched iPhone | Low | High | Code | Fixed: `0009f97` |
+| PLT-5 | No About screen or TMDB credit | Low (required) | High | ✓ S05, S06 | Fixed: `aa7f3b7` |
 
 **Still worth a look on device:** light mode (TTL-12), a large text size (A11Y-1), an empty list and a list's See All screen (LST-2, LST-4), a director's person page such as Taika Waititi (PPL-1), a Season screen (TV-3), the Where to Watch sheet (TTL-3), and the back-history menu (NAV-2).
 
