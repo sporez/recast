@@ -29,6 +29,7 @@ public struct ContentView: View {
                 }
                 .tag(AppTab.lists)
         }
+        .dismissesKeyboardOnTap()
         .task {
             // Fetch dynamic configuration (e.g. image base URL)
             await TMDBService.shared.fetchConfiguration()
