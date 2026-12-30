@@ -21,11 +21,13 @@ struct AccountView: View {
     var body: some View {
         NavigationStack {
             List {
-                if showsRejectedKeyNotice && hasCredentials {
+                // Driven by the live check, not the Discover load that opened the sheet:
+                // that error is stale once a new key is pasted (and was "missing", not "rejected", on first run)
+                if showsRejectedKeyNotice && credentialCheck.hasRejectedCredential {
                     Section {
                         // Coloured icon, primary text: orange text is hard to read in light mode
                         Label {
-                            Text("TMDB didn't accept this API key. Check it under API Configuration below.")
+                            Text("TMDB didn't accept your saved key. Check it under API Configuration below.")
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)

@@ -17,6 +17,11 @@ final class CredentialCheckModel {
     private(set) var apiKeyStatus: Status = .empty
     private(set) var tokenStatus: Status = .empty
 
+    /// TMDB rejected the API key or the read token as currently entered
+    var hasRejectedCredential: Bool {
+        apiKeyStatus == .rejected || tokenStatus == .rejected
+    }
+
     @ObservationIgnored private let client: any TMDBClient
     @ObservationIgnored private let debounce: Duration
 

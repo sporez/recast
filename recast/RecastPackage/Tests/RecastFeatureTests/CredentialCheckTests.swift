@@ -20,6 +20,15 @@ struct CredentialCheckTests {
         #expect(model.tokenStatus == .rejected)
     }
 
+    @Test("A pasted working key clears the rejected-key notice")
+    func workingKeyIsNotRejected() async {
+        let model = CredentialCheckModel(client: client(), debounce: .zero)
+        await model.check(apiKey: "bad-key", token: "")
+        #expect(model.hasRejectedCredential)
+        await model.check(apiKey: "good-key", token: "")
+        #expect(!model.hasRejectedCredential)
+    }
+
     @Test func emptyFieldsAreNotChecked() async {
         let stub = client()
         let model = CredentialCheckModel(client: stub, debounce: .zero)
